@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#14253b"/>
+  <title>雪道狂飙 · ALPINE RUSH</title>
+  <link rel="icon" type="image/svg+xml" href="./mark.svg"/>
+</head>
+<body data-phase="ready">
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0">
+    <defs>
+      <symbol id="sound-on" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+      <symbol id="sound-off" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 10l5 5m-5 0 5-5"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+      <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4M15 4v5h5M20 15h-5v5M9 20v-5H4"/></symbol>
+      <symbol id="help" viewBox="0 0 24 24"><path stroke-width="2.6" d="M7.7 8a4.3 4 0 1 1 7.5 2.33C13.9 11.68 12 12 12 14.5M12 19h.01"/></symbol>
+      <symbol id="chev" viewBox="0 0 24 24"><path stroke-width="3.5" d="m5 5 6 7-6 7m9-14 6 7-6 7"/></symbol>
+      <symbol id="star" viewBox="0 0 24 24"><path d="m12 1 3.37 6.97L23 9.08l-5.5 5.4L18.8 22 12 18.44 5.2 22l1.3-7.52L1 9.08l7.63-1.11Z" stroke="none" fill="currentColor"/></symbol>
+      <symbol id="flag" viewBox="0 0 24 24"><path d="M4.5 21.5V4"/><path fill="currentColor" stroke-width="1.5" d="M5 4c6-5 9 4 16 0v10c-7 4-10-5-16 0z"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7" stroke-width="2.6"/></symbol>
+      <symbol id="jump-icon" viewBox="0 0 24 24"><path d="M12 19V3m-7 7 7-7 7 7M4 21h16" stroke-width="2.4"/></symbol>
+      <symbol id="sweep" viewBox="0 0 24 24"><circle cx="7" cy="5" r="2" fill="currentColor"/><path d="m4 10 4-1 5 7 7-3M3 20h18M8 16l5 0 6-6" stroke-width="2.4"/></symbol>
+    </defs>
+  </svg>
+  <canvas id="world" aria-label="雪道狂飙 3D 滑雪游戏"></canvas>
+  <div class="shade"></div>
+  <div id="hud">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 76 46" aria-hidden="true"><path fill="#deff34" d="M0 42 31 2l10 17-7 9-5-9-18 23Z"/><path fill="white" d="M21 42 50 5l23 37H60L49 22 33 42Z"/><path fill="white" d="m41 42 7-9 5 9Z"/></svg>
+        <div><h1>雪道狂飙</h1><b>ALPINE RUSH</b></div>
+      </div>
+      <div class="stats glass">
+        <div><svg><use href="#star"/></svg><span>得分</span><strong id="score">0</strong></div>
+        <i></i>
+        <div><svg><use href="#flag"/></svg><span>距离</span><strong id="distance">0</strong><em>m</em></div>
+      </div>
+      <div id="surface" class="glass" hidden><b></b><span></span><span id="grade"></span></div>
+      <nav>
+        <button id="tilt" class="round glass mobileTilt" aria-label="开启重力转向"><svg viewBox="0 0 24 24"><rect width="10" height="16" x="7" y="4" rx="2" transform="rotate(24 12 12)"/><path d="m2 9 2-5 2 3M22 15l-2 5-2-3"/></svg></button>
+        <button id="how" class="round glass" aria-label="玩法说明" title="玩法说明"><svg><use href="#help"/></svg></button>
+        <button id="audio" class="round glass" aria-label="关闭音效" title="关闭音效"><svg><use href="#sound-on"/></svg></button>
+        <button id="screen" class="round glass" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
+        <button id="pause" class="round glass" aria-label="暂停" title="暂停 (Esc)" hidden><svg viewBox="0 0 24 24" stroke-width="4"><path d="M8 6v12m8-12v12"/></svg></button>
+      </nav>
+    </header>
+    <div id="message" role="status" hidden></div>
+    <div id="gauge">
+      <span id="boost" hidden><svg aria-hidden="true"><use href="#chev"/></svg><span id="pace"></span></span>
+      <svg id="dial" viewBox="0 0 180 148">
+        <g id="ticks"></g>
+        <path id="baseline" d="M30 133a74 74 0 1 1 120 0" pathLength="100"/>
+        <path id="meter" d="M30 133a74 74 0 1 1 120 0" pathLength="100"/>
+      </svg>
+      <div><strong id="speed">0</strong><b>KM/H</b></div>
+    </div>
+    <div id="controls" class="glass">
+      <div><kbd><svg><use href="#arrow"/></svg></kbd><kbd><svg class="right"><use href="#arrow"/></svg></kbd><span>转向</span></div>
+      <div data-key="slide"><kbd><svg class="down"><use href="#arrow"/></svg></kbd><span>下铲</span></div>
+      <div data-key="jump"><kbd class="space">空格</kbd><span>跳跃</span></div>
+    </div>
+    <div id="intro">
+      <div id="slideTip">
+        <svg aria-hidden="true"><use href="#sweep"/></svg>
+        <span><b class="desk">按 ↓ 下铲</b><b class="mobile">点「下铲」</b>才能铲倒对手，直接撞会摔倒</span>
+      </div>
+      <button class="primary" id="start" aria-describedby="slideTip">开始滑行<svg><use href="#chev"/></svg></button>
+    </div>
+    <div id="touch">
+      <div>
+        <button class="glass" id="left" aria-label="向左滑"><svg><use href="#arrow"/></svg></button>
+        <button class="glass" id="right" aria-label="向右滑"><svg class="right"><use href="#arrow"/></svg></button>
+      </div>
+      <div>
+        <button class="glass" id="slide" data-key="slide"><svg><use href="#sweep"/></svg>下铲</button>
+        <button class="glass" id="jump" data-key="jump"><svg><use href="#jump-icon"/></svg>跳跃</button>
+      </div>
+    </div>
+    <div id="chain" hidden><span id="streak"></span><i id="timebar"></i></div>
+    <div id="pop" role="status"><em id="call"></em><b></b><span></span><small></small></div>
+    <div id="warning" role="status" hidden></div>
+    <div id="balance" hidden><i></i></div>
+  </div>
+  <div id="veil" hidden>
+    <section class="panel glass" role="dialog" aria-modal="true" aria-labelledby="heading">
+      <button id="close" class="round" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      <b class="eyebrow" id="tag"></b>
+      <h2 id="heading"></h2>
+      <p id="reason"></p>
+      <div id="result">
+        <div><b>得分</b><strong id="points"></strong></div>
+        <div><b>滑行距离</b><strong id="length"></strong></div>
+        <div><b>击倒人数</b><strong id="hits"></strong></div>
+      </div>
+      <div id="record"></div>
+      <div id="guide">
+        <p><b>转弯</b><span class="desk">用 ← → 或 A D 转向，按住 ↑ 加速，按 S 减速。也能用鼠标按住雪面拖动。</span><span class="mobile">手机默认用重力转向。开始时握稳手机，按提示允许访问方向，校准后左右倾斜。点右上角手机图标可切换。也可按左右箭头或拖动雪面转弯，上拖加速，下拖减速。</span></p>
+        <p><b>控速</b><span>回正雪板会自动加速。低速持续急转会刹停，松开方向和刹车即可起滑。高速急转容易卡刃，看到提示就回正减速，冰面上要更早松开。</span></p>
+        <p><b>下铲</b><span>下铲会减速，等快追上时再<span class="desk">按 ↓</span><span class="mobile">点下铲</span>。铲倒对手得 100 分，直接撞上会摔倒。</span></p>
+        <p><b>跳跃</b><span><span class="desk">按空格</span><span class="mobile">点跳跃</span>腾空撞击得 200 分，落下踩中得 300 分。滑上蓝色跳台自动起跳，踩中得 500 分。5 秒内接着击倒可连击，得分最高 5 倍。</span></p>
+        <p><b>雪道</b><span>坡越陡，提速越快。碎雪阻力大，压实雪适中。岔路左侧的面条雪抓边稳，右侧冰面提速快、刹车慢。</span></p>
+        <p><b>避险</b><span>留意橙色警示。单板横切或贴地刻滑时，下铲也会被带倒。绕开或跳过，落地前松开方向。小心前方急停的滑手。</span></p>
+      </div>
+      <button id="action" class="primary"></button>
+      <button id="retry" class="text">重新开始</button>
+    </section>
+  </div>
+  <div id="loader"><b>ALPINE RUSH</b><span>正在准备雪道…</span></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

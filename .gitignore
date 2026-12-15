@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+coverage/
+test-results/
+playwright-report/
+
+# Local deployment instructions and generated builds
+/AGENTS.md
+/Alpine-Rush-Cloudflare.zip
+/Alpine-Rush.html

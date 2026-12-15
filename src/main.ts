@@ -1,0 +1,371 @@
+import {Announcer,CHAIN_TIME} from './announcer'
+import {Tilt} from './tilt'
+import {colors, names, shapes} from './route'
+import './style.css'
+import { TextureLoader } from 'three'
+import { Run, neutral, clamp, type Feedback, type Rider } from './game'
+import { View } from './view'
+import { SnowSound } from './sound'
+
+const el=(id:string)=>document.getElementById(id)!
+function show(id:string,visible:boolean){
+  const node=el(id)
+  if(node.hidden===visible)node.hidden=!visible
+}
+const label=(id:string,value:string|number)=>{
+  const node=el(id),text=String(value)
+  if(node.textContent===text)return false
+  node.textContent=text
+  return true
+}
+function setIcon(id:string,icon:string,text:string){
+  el(id).querySelector('use')!.setAttribute('href','#'+icon)
+  el(id).title=text
+  el(id).setAttribute('aria-label',text)
+}
+for(let i=0;i<=40;i++){
+  const angle=(i/40*252-126)*Math.PI/180
+  const r=i%5?67:63
+  const line=document.createElementNS('http://www.w3.org/2000/svg','line')
+  line.setAttribute('x1',String(90+Math.sin(angle)*r))
+  line.setAttribute('y1',String(90-Math.cos(angle)*r))
+  line.setAttribute('x2',String(90+Math.sin(angle)*70))
+  line.setAttribute('y2',String(90-Math.cos(angle)*70))
+  line.setAttribute('stroke-width',i%5?'1.4':'2')
+  el('ticks').appendChild(line)
+}
+let messageTimer=0
+const tilt=new Tilt(el('tilt'),message=>{
+  label('message',message)
+  show('message',true)
+  clearTimeout(messageTimer)
+  messageTimer=window.setTimeout(()=>show('message',false),1800)
+})
+const sound=new SnowSound()
+const announcer=new Announcer()
+let slowMotion=0,starting=false
+const keys=new Set<string>()
+const pointers=new Map<number,string>()
+const steer=neutral()
+let view:View,run=new Run()
+let drag:{id:number;x:number;y:number;turn:number;speed:number}|undefined
+let best=0, bestDistance=0,dialog='',returnTo='ready'
+try{
+  best=Number(localStorage.getItem('rush-score'))||0
+  bestDistance=Number(localStorage.getItem('rush-distance'))||0
+  sound.on=localStorage.getItem('rush-sound')!=='0'
+}catch{/* Private browsing may block local storage. */}
+
+const refreshAudio=()=>setIcon('audio',sound.on?'sound-on':'sound-off',sound.on?'关闭音效':'打开音效')
+refreshAudio()
+function resetInput(){
+  keys.clear()
+  pointers.clear()
+  drag=undefined
+  document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))
+  Object.assign(steer,neutral())
+}
+function updateInput(){
+  let left=keys.has('ArrowLeft')||keys.has('KeyA')
+  let right=keys.has('ArrowRight')||keys.has('KeyD')
+  for(const action of pointers.values()){
+    if(action==='left')left=true
+    if(action==='right')right=true
+  }
+  steer.steer=left||right?Number(right)-Number(left):drag?.turn||tilt.direction
+  steer.brake=keys.has('KeyS')||(drag?.speed??0)<-.6
+  steer.tuck=keys.has('ArrowUp')||keys.has('KeyW')||(drag?.speed??0)>.6
+}
+function save(){
+  best=Math.max(best,run.score)
+  bestDistance=Math.max(bestDistance,Math.floor(run.p.s))
+  try{
+    localStorage.setItem('rush-score',String(best))
+    localStorage.setItem('rush-distance',String(bestDistance))
+  }catch{}
+}
+function handle(e:Feedback){
+  sound.event(e)
+  if(e.type==='land'||e.type==='crash')view.powder.burst(run)
+  if(e.type==='hit'){
+    show('message',false)
+    if(sound.on)announcer.play(e.call)
+    label('call',e.call.toUpperCase())
+    show('call',!!e.call)
+    view.strike(e.impact)
+    slowMotion=.31+.08*e.impact.force
+    const pop=el('pop')
+    pop.querySelector('b')!.textContent='+'+e.points
+    pop.querySelector('span')!.textContent=e.title+(e.combo>1?' ×'+Math.min(e.combo,5):'')
+    pop.querySelector('small')!.textContent=(e.impact.board?'单板':'双板')+' · '+e.impact.style!.replace('双板','')
+    pop.classList.remove('show')
+    void pop.offsetWidth
+    pop.classList.add('show')
+  }
+}
+function sync(){
+  document.body.dataset.phase=run.phase
+  const live=run.phase==='running'
+  show('intro',run.phase==='ready'&&!dialog)
+  show('pause',live)
+  show('surface',live)
+  show('how',live||run.phase==='ready')
+  show('veil',!!dialog)
+  el('hud').inert=!!dialog
+  if(!live){resetInput();announcer.stop()}
+  sound.update(run)
+}
+async function start(retry=false){
+  if(!view||starting||(!retry&&run.phase!=='ready'))return
+  starting=true
+  // Keep both APIs in the user gesture. Don't start moving underneath a permission dialog.
+  const permission=tilt.prepare()
+  sound.enable()
+  if(permission)await permission
+  starting=false
+  dialog=''
+  if(retry){
+    run=new Run()
+    announcer.stop()
+    slowMotion=0
+    view.reset()
+    el('pop').classList.remove('show')
+  }
+  run.feedback=handle
+  run.start()
+  sync()
+  if(document.hidden)blur()
+}
+function openPanel(mode:'help'|'pause'|'over'){
+  if(starting||dialog||run.phase==='falling')return
+  const guide=mode==='help', end=mode==='over'
+  dialog=mode
+  returnTo=run.phase
+  if(run.phase==='running')run.phase='paused'
+  if(end)save()
+  label('tag',guide?'HOW TO PLAY':end?'RUN COMPLETE':'PAUSED')
+  label('heading',guide?'滑行指南':end?'滑行结束':'已暂停')
+  label('reason',end?run.cause:'')
+  label('points',run.score)
+  label('length',Math.floor(run.p.s)+' m')
+  label('hits',run.hits)
+  label('record','个人最佳  '+best+' 分  ·  '+bestDistance+' m')
+  label('action',guide?'知道了':end?'再滑一次':'继续滑行')
+  show('result',!guide)
+  show('guide',guide)
+  show('record',!guide)
+  show('reason',end)
+  show('retry',mode==='pause')
+  show('close',!end)
+  sync()
+  el('action').focus({preventScroll:true})
+}
+function closePanel(){
+  if(dialog==='over'){start(true);return}
+  if(!dialog)return
+  dialog=''
+  if(returnTo==='running')run.phase='running'
+  sync()
+}
+el('start').onclick=()=>start()
+el('audio').onclick=()=>{
+  sound.on=!sound.on
+  if(sound.on)sound.enable()
+  else announcer.stop()
+  sound.update(run)
+  refreshAudio()
+  try{localStorage.setItem('rush-sound',sound.on?'1':'0')}catch{}
+}
+el('how').onclick=()=>openPanel('help')
+el('pause').onclick=()=>openPanel('pause')
+el('close').onclick=closePanel
+el('action').onclick=closePanel
+el('retry').onclick=()=>start(true)
+show('screen',!!document.fullscreenEnabled)
+el('screen').onclick=async ()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  }catch{show('screen',false)}
+}
+document.addEventListener('fullscreenchange',()=>{
+  const full=!!document.fullscreenElement
+  setIcon('screen',full?'shrink':'expand',full?'退出全屏':'全屏')
+})
+
+const canvas=el('world')
+canvas.onpointerdown=e=>{
+  if(drag||run.phase!=='running')return
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,turn:0,speed:0}
+  canvas.setPointerCapture(e.pointerId)
+}
+canvas.onpointermove=e=>{
+  if(!drag || drag.id!==e.pointerId)return
+  const range=e.pointerType==='touch'?56:100
+  const x=clamp((e.clientX-drag.x)/range,-1,1)
+  drag.turn=Math.sign(x)*Math.max(0,(Math.abs(x)-.09)/.91)
+  drag.speed=clamp((drag.y-e.clientY)/range,-1,1)
+  updateInput()
+}
+canvas.onpointercancel=canvas.onpointerup=canvas.onlostpointercapture=e=>{
+  if(drag?.id===e.pointerId){drag=undefined;updateInput()}
+}
+// Keep the keyboard focused on steering after a mouse click on a toolbar button.
+document.addEventListener('click',e=>{
+  if(e.detail>0 && document.activeElement instanceof HTMLButtonElement && !dialog)document.activeElement.blur()
+})
+for(const id of ['left','right','jump','slide']){
+  const b=el(id)
+  b.onpointerdown=e=>{
+    e.preventDefault()
+    if(run.phase!=='running')return
+    pointers.set(e.pointerId,id)
+    b.setPointerCapture(e.pointerId)
+    b.classList.add('held')
+    if(id==='jump')run.jump()
+    if(id==='slide')run.slide()
+    updateInput()
+  }
+  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
+    pointers.delete(e.pointerId)
+    b.classList.remove('held')
+    updateInput()
+  }
+}
+window.addEventListener('keydown',e=>{
+  if(e.metaKey||e.altKey||e.ctrlKey||!view)return
+  if(!['ArrowLeft','ArrowRight','KeyA','KeyD','ArrowUp','KeyW','KeyS','Space','ArrowDown','Enter','Escape','KeyP'].includes(e.code))return
+  if((e.code==='Enter'||e.code==='Space') && document.activeElement instanceof HTMLButtonElement &&
+    document.activeElement.matches(':focus-visible') && !e.repeat)return
+  e.preventDefault()
+  if(e.repeat)return
+  if(dialog){
+    if(e.code==='Enter'||e.code==='Space'||(dialog!=='over'&&(e.code==='Escape'||e.code==='KeyP')))closePanel()
+    return
+  }
+  if(run.phase==='ready'&&(e.code==='Space'||e.code==='Enter')){start();return}
+  if(run.phase!=='running')return
+  keys.add(e.code)
+  if(e.code==='ArrowDown')run.slide()
+  if(e.code==='Space')run.jump()
+  if(e.code==='Escape'||e.code==='KeyP')openPanel('pause')
+  updateInput()
+})
+window.addEventListener('keyup',e=>{keys.delete(e.code);updateInput()})
+function blur(){
+  resetInput()
+  if(run.phase==='running')openPanel('pause')
+}
+window.addEventListener('blur',blur)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)blur()})
+let resized=false
+window.addEventListener('resize',()=>{view?.resize();resized=true})
+window.addEventListener('contextmenu',e=>e.preventDefault())
+const skills=[...document.querySelectorAll<HTMLElement>('[data-key]')]
+function hud(){
+  const p=run.p
+  const speed=Math.round(p.speed*3.6)
+  label('score',run.score)
+  label('distance',Math.floor(p.s))
+  if(label('speed',speed)){
+    el('meter').style.strokeDasharray=clamp(speed/1.1,1,100)+' 100'
+  }
+  const chain=run.phase==='running'&&run.hits>0&&run.since<CHAIN_TIME
+  show('chain',chain)
+  if(chain){
+    label('streak',run.combo+' 连击')
+    el('timebar').style.transform='scaleX('+(1-run.since/CHAIN_TIME)+')'
+  }
+  const route=run.route
+  const area=route.difficulty(p.s)
+  const ground=p.ice>.43?'冰面':p.cord>.4?'面条雪':p.loose>.34?'碎雪':'压实雪'
+  const marker=el('surface')
+  const mode=area+ground
+  if(marker.dataset.mode!==mode){
+    marker.dataset.mode=mode
+    marker.firstElementChild!.textContent=shapes[area]+' '+names[area]
+    marker.children[1].textContent=ground
+    marker.firstElementChild!.setAttribute('style','background:'+colors[area])
+  }
+  label('grade',Math.round(-Math.atan(route.slope(p.s))*180/Math.PI)+'°')
+  let warn=''
+  let danger:Rider|undefined
+  for(const r of run.riders){
+    if(r.alert && !r.fall && r.s>p.s-.6 && r.s<(danger?.s??p.s+40))danger=r
+  }
+  const landing=p.flight && p.skid>.42
+  const edge=route.width(p.s)
+  const risk=Math.max(p.risk,p.catchRisk)
+  const fork=route.island(p.s+clamp(p.speed*1.78,18,40))>0 && Math.abs(p.x)<3.8
+  if(p.stopped)warn=tilt.enabled?'已刹停，松手并回正手机':'已刹停，松开方向和刹车继续'
+  else if(landing)warn='松开方向，回正落板'
+  else if(risk>.34)warn=p.catchRisk>p.risk?'小心卡刃！回正减速':'重心不稳，松开方向'
+  else if(p.turnHold>.9)warn='转弯过大，正在刹停'
+  else if(fork)warn='前方岔路   ↖  左走面条雪  ·  右走冰面  ↗'
+  else if(Math.abs(p.x)>edge-2.55 && p.vx*p.x>=0)warn='接近护网，向内转弯'
+  else if(danger?.style==='贴地刻滑')warn='贴地刻滑！跳过或绕开'
+  else if(danger)warn=danger.behavior==='cut'?'小心横切！跳过或绕开':'前方急停！'
+  const cue=!warn && run.slideCue()
+  if(cue)warn='现在下铲！'
+  const pace=!warn && run.phase==='running' && (p.straight>.12 || !!p.slide)
+  show('boost',pace)
+  if(pace){
+    label('pace',p.slide?'下铲减速':'直板加速')
+    el('boost').classList.toggle('slowing',!!p.slide)
+  }
+  label('warning',warn)
+  el('warning').classList.toggle('cue',cue)
+  el('warning').classList.toggle('danger',!p.stopped&&!!(danger||risk>.34||landing||fork||Math.abs(p.x)>edge-2.55))
+  show('warning',!!warn&&run.phase==='running')
+  show('balance',risk>.34&&run.phase==='running')
+  if(risk>.34)el('balance').firstElementChild!.setAttribute('style','width:'+risk*100+'%')
+  for(const b of skills){
+    const slide=b.dataset.key==='slide'
+    b.classList.toggle('cue',slide&&cue)
+    b.classList.toggle('active',slide?!!p.slide:!!p.flight)
+    b.classList.toggle('cooldown',p.stopped||(slide?!!p.recover||!!p.flight:!!p.slide))
+  }
+}
+let last=0,accum=0,prev=''
+function frame(now:number){
+  if((run.phase==='paused'||run.phase==='over')&&prev===run.phase&&!resized){
+    last=now
+    requestAnimationFrame(frame)
+    return
+  }
+  resized=false
+  const interval=last?clamp((now-last)*.001,0,.1):.016
+  // Brief compression on contact, followed by a smooth return to full speed.
+  const dt=interval*(1-.78*clamp(slowMotion/.3,0,1))
+  if(run.phase==='running')slowMotion=Math.max(0,slowMotion-interval)
+  last=now
+  if(tilt.enabled || steer.steer)updateInput()
+  accum+=dt
+  while(accum>=1/120){
+    run.step(1/120,steer,dt>0?interval/(120*dt):1/120)
+    accum-=1/120
+  }
+  if(prev!==run.phase){
+    if(run.phase==='over')openPanel('over')
+    else sync()
+    prev=run.phase
+  }
+  hud()
+  sound.update(run)
+  view.render(run,dt)
+  requestAnimationFrame(frame)
+}
+async function init(){
+  const loader=new TextureLoader()
+  const inline=document.getElementById('mountains')
+  const paths:string[]=inline?JSON.parse(inline.textContent!):['./art/alps.webp','./art/fir.webp']
+  const [alps,fir]=await Promise.all(paths.map(url=>loader.loadAsync(url)))
+  view=new View(el('world') as HTMLCanvasElement,alps,fir)
+  view.groundSound=()=>sound.event({type:'land'})
+  frame(performance.now())
+  show('loader',false)
+}
+init().catch(err=>{
+  console.error(err)
+  el('loader').querySelector('span')!.textContent='雪道加载失败，请检查网络和浏览器的 WebGL 2 支持后刷新'
+})
