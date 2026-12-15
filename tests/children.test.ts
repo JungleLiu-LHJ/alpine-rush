@@ -7,8 +7,8 @@ import {styleMotion, speedAt} from '../src/disciplines'
 import {maybeFall} from '../src/mistakes'
 
 const dt=1/120
-test('children are rare, spaced out and only join the later cruising traffic',()=>{
-  let children=0,slots=0
+test('children fill about one in ten eligible slots and stay at least 100 m apart',()=>{
+  let children=0,eligible=0
   for(let seed=0;seed<20;seed++){
     const run=new Run(seed)
     assert.ok(!run.riders.some(r=>r.child))
@@ -21,7 +21,7 @@ test('children are rare, spaced out and only join the later cruising traffic',()
       run.step(dt,neutral())
       assert.equal(run.phase,'running')
       for(const r of run.riders){
-        if(r.s>=250 && r.behavior==='cruise')slots++
+        if(r.s>=250 && r.s-last>=100 && r.behavior==='cruise')eligible++
         if(!r.child)continue
         children++
         assert.ok(r.s>=250 && r.s-last>=100)
@@ -40,7 +40,7 @@ test('children are rare, spaced out and only join the later cruising traffic',()
       }
     }
   }
-  assert.ok(children/slots>.015 && children/slots<.06)
+  assert.ok(children/eligible>.075 && children/eligible<.125)
 })
 
 test('children keep gliding through contact without alerts, falls or scoring',()=>{

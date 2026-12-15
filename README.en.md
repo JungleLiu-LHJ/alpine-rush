@@ -54,7 +54,7 @@ Each run shuffles the other riders’ positions, speeds, moves and outfits. The 
 
 Commit to a spin early in the jump. Once the spin starts, you can steer the other way to correct your line. Hits during a spin jump earn 100 extra points before the combo multiplier.
 
-Chain hits within five seconds to build a multiplier up to 5×. A five-hit combo starts a **four-second invincible rush** at up to about 126 km/h. Hit rivals head-on to send them flying without losing speed. The timer above the slope counts down even as you score more hits. Children pass through without contact or points.
+Chain hits within five seconds to build a multiplier up to 5×. At five hits, the top-left counter shows your progress toward a rush. Each hit restarts the five-second timer. When time runs out, the counter disappears and the combo resets. A ten-hit combo starts a **four-second invincible rush** at up to about 126 km/h. Hit rivals head-on to send them flying without losing speed. The timer above the slope counts down even as you score more hits. Children pass through without contact or points.
 
 Riders who fall on their own earn you no points. All languages use bundled English callouts synthesized in advance with eSpeak NG. Web Audio generates the skiing and impact sounds.
 

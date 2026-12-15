@@ -5,7 +5,7 @@ import {Skier} from '../src/models'
 import {Tumble} from '../src/tumble'
 
 const dt=1/120
-test('uphill patrols only start past 400 m, are rare and have a clear route',()=>{
+test('uphill patrols start past 400 m more often and still need a clear route',()=>{
   let count=0
   const lanes=new Set<number>()
   for(let seed=0;seed<512;seed++){
@@ -37,7 +37,8 @@ test('uphill patrols only start past 400 m, are rare and have a clear route',()=
     assert.ok(sled.s<start)
   }
   assert.deepEqual(lanes,new Set([-4,4]))
-  assert.ok(count>5 && count<40)
+  // The 10% roll is followed by a lane check that rejects blocked routes.
+  assert.ok(count/512>.05 && count/512<.12)
 })
 
 function encounter(){

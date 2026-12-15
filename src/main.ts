@@ -356,11 +356,19 @@ function hud(){
   if(label('speed',speed)){
     el('meter').style.strokeDasharray=clamp(speed/1.1,1,100)+' 100'
   }
-  const chain=live&&run.hits>0&&run.since<CHAIN_TIME
+  const chain=live&&run.combo>0
   show('chain',chain)
   if(chain){
-    label('streak',run.combo+' '+t('连击'))
-    el('timebar').style.transform='scaleX('+(1-run.since/CHAIN_TIME)+')'
+    const target=run.rushTarget
+    const left=Math.max(0,CHAIN_TIME-run.since)
+    show('streak',!target)
+    show('rushGoal',!!target)
+    if(target){
+      label('rushCount',run.combo+'/'+target)
+      label('chainTime',(Math.ceil(left*10)/10).toFixed(1)+'s')
+    }else label('streak',run.combo+' '+t('连击'))
+    el('chain').classList.toggle('urgent',!!target && left<=1.5)
+    el('timebar').style.transform='scaleX('+(left/CHAIN_TIME)+')'
   }
   show('surface',live&&!rushing)
   show('rush',live&&rushing)

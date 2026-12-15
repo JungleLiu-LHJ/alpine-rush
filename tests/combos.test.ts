@@ -67,19 +67,21 @@ test('both nets rebound inward, keep the player on course and avoid repeated dam
   }
 })
 
-test('the fifth takedown starts a timed rush, launches riders and keeps the chain alive without refreshing it',()=>{
+test('only the tenth takedown starts a timed rush, with no refresh on further hits',()=>{
   const {g,target,events}=piste()
   g.slide()
-  for(let i=1;i<=5;i++){
-    target()
+  for(let i=1;i<=10;i++){
+    const rider=target()
     g.step(dt,neutral())
     assert.equal(g.combo,i)
-    assert.equal(g.boost,i<5?0:BOOST_TIME)
+    assert.equal(g.rushTarget,i>=5 && i<10 ? 10 : 0)
+    assert.equal(g.boost,i<10?0:BOOST_TIME)
+    assert.equal(rider.impact?.boosted,i===10)
   }
-  assert.equal(g.score,1500)
-  assert.ok(g.p.speed>=24 && g.riders[4].impact?.boosted)
+  assert.equal(g.score,4000)
+  assert.ok(g.p.speed>=24)
   const hits=events.filter(e=>e.type==='hit')
-  assert.equal(hits[4].call,'Rampage')
+  assert.deepEqual(hits.slice(4).map(e=>e.call),['Rampage','','','','','Rampage'])
   g.phase='paused'
   g.step(dt,neutral(),2)
   assert.equal(g.boost,BOOST_TIME)
@@ -95,8 +97,8 @@ test('the fifth takedown starts a timed rush, launches riders and keeps the chai
   ]
   const child=target({child:true})
   g.step(dt,neutral())
-  assert.equal(g.hits,10)
-  assert.equal(g.combo,10)
+  assert.equal(g.hits,15)
+  assert.equal(g.combo,15)
   assert.ok(g.p.speed>=before)
   assert.equal(g.phase,'running')
   assert.ok(g.boost<3 && g.boost>2.98)
@@ -116,29 +118,56 @@ test('the fifth takedown starts a timed rush, launches riders and keeps the chai
     g.step(dt,neutral(),dt*2)
   }
   assert.equal(g.boost,0)
-  assert.equal(g.hits,10)
+  assert.equal(g.hits,15)
   target()
   g.step(dt,neutral())
   assert.equal(g.cause,'正面相撞')
-  assert.equal(g.hits,10)
+  assert.equal(g.hits,15)
   assert.equal(new Run().boost,0)
 })
 
-test('a fifth contact must be a valid hit within the combo window',()=>{
+test('the rush counter pauses, refreshes on a hit and disappears after five idle seconds',()=>{
+  const {g,target}=piste()
+  g.slide()
+  for(let i=0;i<5;i++)target()
+  g.step(dt,neutral())
+  assert.equal(g.rushTarget,10)
+  g.riders=[]
+  g.step(dt,neutral(),4.75)
+  g.phase='paused'
+  g.step(dt,neutral(),6)
+  assert.equal(g.since,4.75)
+  g.phase='running'
+  target()
+  g.step(dt,neutral(),.25)
+  assert.equal(g.combo,6)
+  assert.equal(g.since,0)
+  assert.equal(g.rushTarget,10)
+  g.step(dt,neutral(),5.01)
+  assert.equal(g.rushTarget,0)
+  assert.equal(g.combo,0)
+  assert.equal(g.hits,6)
+  target()
+  g.step(dt,neutral())
+  assert.equal(g.combo,1)
+  assert.equal(g.rushTarget,0)
+})
+
+test('a tenth contact must be a valid hit within the combo window',()=>{
   for(const expired of [true,false]){
     const {g,target}=piste()
-    g.combo=g.hits=4
+    g.combo=g.hits=9
     g.since=expired?5.01:1
     target()
     if(expired)g.slide()
     g.step(dt,neutral())
     assert.equal(g.boost,0)
     assert.equal(g.phase,expired?'running':'falling')
-    assert.equal(g.combo,expired?1:4)
+    assert.equal(g.combo,expired?1:9)
   }
 })
 
-test('a generated course supports a ramp 360, a landing slide and a full rush without moving any riders',()=>{
+test('a ramp 360 and a landing slide can reach five hits without triggering a rush',()=>{
   const g=new Run(8)
   g.start()
   let spinStomp=false,landingSlide=false,boostedHits=0
@@ -148,7 +177,7 @@ test('a generated course supports a ramp 360, a landing slide and a full rush wi
     if(e.title==='转体踩踏' && g.p.ramp)spinStomp=true
     if(e.impact.boosted)boostedHits++
   }
-  for(let frame=0;frame<1600;frame++){
+  for(let frame=0;frame<1200;frame++){
     // Tuck, move left to the second jump, then countersteer after committing to a spin.
     if(frame===261 || frame===630 || frame===975)g.slide()
     const steer=(frame>=440 && frame<495 || frame>=832 && frame<850) ? -1
@@ -156,7 +185,32 @@ test('a generated course supports a ramp 360, a landing slide and a full rush wi
     g.step(dt,{steer,tuck:true,brake:false})
   }
   assert.ok(spinStomp && landingSlide)
-  assert.ok(boostedHits>=2 && g.combo>=6 && g.peak>34)
+  assert.equal(g.combo,5)
+  assert.equal(boostedHits,0)
+  assert.equal(g.boost,0)
+  assert.equal(g.phase,'running')
+})
+
+test('a ten-hit rush is reachable on a generated course without moving riders',()=>{
+  const g=new Run(13)
+  g.start()
+  let firstBoost=0
+  g.feedback=e=>{
+    if(e.type==='hit' && e.impact.boosted && !firstBoost)firstBoost=e.combo
+  }
+  // Tuck and take the right lane. Allow an extra quarter second per ordinary
+  // impact on the combo clock to account for the slowdown in the browser.
+  const slides=new Set([263,917,1456,1766,2036,2582,2850])
+  const jumps=new Set([1052,1569,2402,3171])
+  for(let frame=0;frame<3950;frame++){
+    if(slides.has(frame))g.slide()
+    if(jumps.has(frame))g.jump()
+    const steer=frame>=440 && frame<495 ? 1 : 0
+    const slowdown=g.since===0 && !g.boost ? .25 : 0
+    g.step(dt,{steer,tuck:true,brake:false},dt+slowdown)
+  }
+  assert.equal(firstBoost,10)
+  assert.ok(g.combo>10 && g.peak>34)
   assert.equal(g.boost,0)
   assert.equal(g.phase,'running')
 })

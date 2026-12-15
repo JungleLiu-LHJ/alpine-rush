@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,InterleavedBufferAttribute,Texture} from 'three'
 import {Powder} from '../src/effects'
-import {Run,randomSource,type Impact} from '../src/game'
+import {Run,neutral,randomSource,type Impact} from '../src/game'
 import {Skier} from '../src/models'
 import {makeKit,outfit} from '../src/wardrobe'
 
@@ -95,6 +95,51 @@ test('a fast slide throws a rising wall on both sides and leaves a clear centre'
   assert.equal(crest(80,0),0)
   const medium=crest(60)
   assert.ok(medium>0 && crest(70)>medium)
+})
+
+test('a rush throws snow back on both sides every frame, even in the air, and fades out cleanly',t=>{
+  t.mock.method(Math,'random',randomSource(81))
+  const dust=new Powder(new Texture()),run=new Run(8)
+  const geo=dust.mesh.geometry,pos=geo.getAttribute('position'),streak=geo.getAttribute('streak')
+  const trails=()=>Array.from({length:geo.drawRange.count},(_,i)=>i).filter(i=>streak.getX(i)>0)
+  run.start()
+  run.p.speed=35
+  dust.update(run,1/60,false)
+  assert.equal(trails().length,0)
+  run.boost=4
+  for(let i=0;i<20;i++){
+    if(i===8)run.jump()
+    run.step(1/60,neutral())
+    dust.update(run,1/60,false)
+    const fresh=trails().filter(j=>pos.getZ(j)<1.15)
+    for(const side of [-1,1])assert.ok(fresh.some(j=>pos.getX(j)*side>.16))
+  }
+  assert.ok(trails().some(i=>pos.getZ(i)>4))
+  const depth=trails().map(i=>pos.getZ(i))
+  dust.update(run,0,false)
+  assert.deepEqual(trails().map(i=>pos.getZ(i)),depth)
+  run.boost=0
+  dust.update(run,.4,false)
+  assert.equal(trails().length,0)
+  dust.reset()
+  dust.spray(0,run.p.s,0,1,1,25)
+  dust.update(run,0,false)
+  assert.equal(trails().length,0)
+})
+
+test('a boosted impact adds a spray of fast ice crystals at the contact point',t=>{
+  t.mock.method(Math,'random',randomSource(21))
+  const dust=new Powder(new Texture()),run=new Run(5)
+  const hit:Impact={kind:'body',s:1,x:1,side:1,vx:2,forward:41,force:2}
+  const geo=dust.mesh.geometry,streak=geo.getAttribute('streak')
+  for(const boosted of [false,true]){
+    dust.reset()
+    dust.impact({...hit,boosted},true)
+    dust.update(run,.05,false)
+    const chips=Array.from({length:geo.drawRange.count},(_,i)=>streak.getX(i)).filter(n=>n>0)
+    if(boosted)assert.ok(chips.length>100)
+    else assert.equal(chips.length,0)
+  }
 })
 
 test('only player hits flash, with larger boosted hits, frozen on pause and cleared on retry',()=>{

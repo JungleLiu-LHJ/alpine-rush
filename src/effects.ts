@@ -75,12 +75,13 @@ export class Powder {
   private live=0
   private recycle=0
   // Position, size and opacity change together. Upload one dense range per frame.
-  private stream=new T.InterleavedBuffer(new Float32Array(this.count*6),6).setUsage(T.DynamicDrawUsage)
+  private stream=new T.InterleavedBuffer(new Float32Array(this.count*7),7).setUsage(T.DynamicDrawUsage)
   private positions=new T.InterleavedBufferAttribute(this.stream,3,0)
   private sizes=new T.InterleavedBufferAttribute(this.stream,1,3)
   private alphas=new T.InterleavedBufferAttribute(this.stream,1,4)
   private shades=new T.InterleavedBufferAttribute(this.stream,1,5)
-  private motes=Array.from({length:this.count},()=>({x:0,y:0,s:0,vx:0,vy:0,vz:0,life:0,max:1,r:0,mist:false,shade:0}))
+  private streaks=new T.InterleavedBufferAttribute(this.stream,1,6)
+  private motes=Array.from({length:this.count},()=>({x:0,y:0,s:0,vx:0,vy:0,vz:0,life:0,max:1,r:0,mist:false,shade:0,streak:0}))
   private shards=splinters()
   private flashes=Array.from({length:3},()=>{
     const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false})
@@ -94,12 +95,24 @@ export class Powder {
   private material=new T.ShaderMaterial({
     uniforms:{image:{value:null},resolution:{value:800}},
     transparent:true, depthWrite:false,
-    vertexShader:`attribute float size;attribute float alpha;attribute float shade;varying float a;varying vec3 tint;uniform float resolution;
+    vertexShader:`attribute float size;attribute float alpha;attribute float shade;attribute float streak;
+      varying float a;varying vec3 tint;varying vec3 motion;uniform float resolution;
       void main(){vec4 eye=modelViewMatrix*vec4(position,1.);a=alpha;
       tint=mix(vec3(.99,.997,1.),vec3(.37,.58,.84),shade);
-      gl_PointSize=clamp(size*resolution/-eye.z,1.,212.);gl_Position=projectionMatrix*eye;}`,
-    fragmentShader:`uniform sampler2D image;varying float a;varying vec3 tint;
-      void main(){float q=texture2D(image,gl_PointCoord).a;
+      motion=vec3(eye.x,-eye.y+eye.z*.16,streak);
+      gl_PointSize=clamp(size*resolution*(1.+streak)/-eye.z,1.,212.);gl_Position=projectionMatrix*eye;}`,
+    fragmentShader:`uniform sampler2D image;varying float a;varying vec3 tint;varying vec3 motion;
+      void main(){
+      if(motion.z>0.){
+        vec2 ray=normalize(motion.xy),p=gl_PointCoord-.5;
+        float along=dot(p,ray);
+        float across=dot(p,vec2(-ray.y,ray.x))*(1.+motion.z);
+        float edge=length(vec2(along,across));
+        gl_FragColor=vec4(mix(vec3(.52,.79,1.),vec3(1.),smoothstep(-.4,.12,along)),
+          a*(1.-smoothstep(.23,.5,edge))*smoothstep(-.5,.05,along));
+        return;
+      }
+      float q=texture2D(image,gl_PointCoord).a;
       gl_FragColor=vec4(tint,(a>.36?smoothstep(.16,.61,q):q)*a);}`,
   })
   mesh:T.Points
@@ -108,6 +121,7 @@ export class Powder {
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',this.positions);geo.setAttribute('size',this.sizes);geo.setAttribute('alpha',this.alphas)
     geo.setAttribute('shade',this.shades)
+    geo.setAttribute('streak',this.streaks)
     geo.setDrawRange(0,0)
     this.mesh=new T.Points(geo,this.material)
     this.mesh.frustumCulled=false
@@ -126,7 +140,9 @@ export class Powder {
     this.mesh.geometry.setDrawRange(0,0)
   }
   private particle(){
-    return this.motes[this.live<this.count?this.live++:this.recycle++%this.count]
+    const m=this.motes[this.live<this.count?this.live++:this.recycle++%this.count]
+    m.streak=0
+    return m
   }
   spray(x:number,s:number,h:number,side:number,force:number,number:number,speed=0){
     for(let i=0;i<number;i++){
@@ -162,6 +178,27 @@ export class Powder {
       m.r=m.mist?.28+Math.random()*.43:.018+Math.random()*.056
     }
   }
+  // A dense low wake trails the skis. Faster crystals peel off the crest and
+  // stretch as they pass the camera. An impact throws a wider fan from the rider.
+  private rushSnow(x:number,s:number,h:number,speed:number,drift:number,count:number,dt:number,burst=false){
+    for(const side of [-1,1])for(let i=0;i<count;i++){
+      const m=this.particle()
+      const crest=Math.random(),age=dt*Math.random()
+      m.mist=Math.random()<(burst?.24:.36)
+      m.shade=m.mist?.04+.74*(1-crest)**1.6:0
+      m.streak=m.mist?0:1.4+Math.random()*5
+      m.vx=drift+side*(burst?5+Math.random()*10:2.2+Math.random()*4.8)
+      m.vy=(burst?5:1.7)+crest*(burst?12:m.mist?5.6:10)
+      m.vz=-speed*(.22+Math.random()*.38)
+      // Spread births over the frame so the wake stays continuous at low FPS.
+      m.x=x+side*(.22+Math.random()*.23)-drift*age+m.vx*(age-dt)
+      m.s=s-.38-Math.random()*.32-(speed+m.vz)*age+m.vz*dt
+      m.y=h+.09+m.vy*(age-dt)
+      m.max=.22+Math.random()*.13
+      m.life=m.max+dt-age
+      m.r=m.mist?.19+Math.random()*.32:.014+Math.random()*.033
+    }
+  }
   impact(hit:Impact,player=false){
     if(player){
       const f=this.flashes[this.nextFlash++%this.flashes.length]
@@ -173,6 +210,7 @@ export class Powder {
     }
     const {x,s,side,forward,force,technique:m}=hit
     const h=snowAt(x-center(s),s).height
+    if(player && hit.boosted)this.rushSnow(x,s,h+(m?.lift??0),forward,hit.vx,122,0,true)
     const shot=(dx:number,ds:number,k:number,gain:number,count:number)=>{
       this.spray(x+dx,s+ds,h,k,gain*Math.min(1.75,force),Math.ceil(count*Math.min(1.6,force)),forward)
     }
@@ -216,6 +254,10 @@ export class Powder {
       mesh.scale.setScalar((1.55-(1-u)**3)*(.8+hit.force*.16)*(hit.boosted?1.25:1))
       mesh.material.opacity=Math.min(1,(1-u)*1.55)
     }
+    if(dt>0 && run.boost && !showcase && !p.fall){
+      const flow=clamp(run.boost*4,0,1)*(p.flight?.55:1)
+      this.rushSnow(center(p.s)+p.x,p.s,p.h,p.speed,bearing(p.s)*p.speed+p.vx,Math.round(dt*980*flow),dt)
+    }
     if(dt>0 && (showcase || (p.speed>0 && !p.flight && !p.fall))) {
       const turn=showcase?.92:p.edge
       const flow=showcase?1:Math.min(1,p.speed/8)
@@ -247,6 +289,7 @@ export class Powder {
       this.sizes.setX(i,m.r*(m.mist?2.1-a:1))
       this.alphas.setX(i,m.shade?.73*Math.sqrt(a):m.mist?a*.34:Math.sqrt(a))
       this.shades.setX(i,m.shade)
+      this.streaks.setX(i,m.streak)
       i++
     }
     this.mesh.geometry.setDrawRange(0,this.live)

@@ -1,5 +1,5 @@
 import {makeKit} from './wardrobe'
-import {callout,CHAIN_TIME} from './announcer'
+import {calls,callout,CHAIN_TIME} from './announcer'
 import {maybeFall} from './mistakes'
 import { Route, GRADE, defaultRoute } from './route'
 export {GRADE} from './route'
@@ -65,7 +65,9 @@ export const neutral = (): Controls => ({ steer: 0, brake: false, tuck: false })
 export const SLIDE = .94
 export const RECOVER = .64
 export const BOOST_TIME = 4
-const BOOST_HITS = 5
+const BOOST_HITS = 10
+const CHILD_CHANCE = .10
+const PATROL_CHANCE = .10
 const G = 15
 const GENTLE_GRADE = .2 // Rise over run, about 11 degrees.
 const LOW_SPEED = 11.6
@@ -184,7 +186,7 @@ export class Run {
     while (this.nextRider < s + 150) {
       // Replace occasional cruising slots only. Leave room between learners
       // and keep them on the opposite side from any nearby jump.
-      if(this.nextRider>=this.nextChild && this.rng()<.05){
+      if(this.nextRider>=this.nextChild && this.rng()<CHILD_CHANCE){
         const ramp=this.ramps.find(r=>Math.abs(r.s-this.nextRider)<40)
         const side=ramp ? -Math.sign(ramp.x) : this.rng()<.5 ? -1 : 1
         const child=this.spawn(side*(1.8+this.rng()*2.6),this.nextRider,true,
@@ -209,7 +211,7 @@ export class Run {
     if(this.phase==='running' && s>this.nextPatrol){
       const key=0x52657300+this.nextPatrol
       this.nextPatrol+=100
-      if(!this.snowmobile && this.route.roll(key)<.05){
+      if(!this.snowmobile && this.route.roll(key)<PATROL_CHANCE){
         // Both lanes clear even the widest island and the narrowest piste.
         const x=this.route.roll(key+1)<.5 ? -4 : 4
         const start=s+96
@@ -256,6 +258,11 @@ export class Run {
       this.phase = 'running'
       this.p.speed = 8
     }
+  }
+
+  get rushTarget(){
+    const progress=this.combo%BOOST_HITS
+    return this.boost || progress<5 ? 0 : this.combo+BOOST_HITS-progress
   }
 
   slideCue() {
@@ -552,7 +559,7 @@ export class Run {
     r.fall = .001
     r.spin = Math.sign(r.x - p.x) || r.spin
     const fatal = !this.boost && (sweeping ? cut : low || !airHit)
-    const combo=this.since<=CHAIN_TIME+1e-8 ? this.combo+1 : 1
+    const combo=this.combo+1
     // Only a successful takedown can start a rush. Its first impact already gets the lift.
     const trigger=!fatal && !this.boost && combo%BOOST_HITS===0
     if(trigger){
@@ -595,7 +602,8 @@ export class Run {
       p.vx -= force * r.spin * .56
     }
     if (stomp) p.vy = 2.25
-    const call=boosted && !trigger && combo>=BOOST_HITS ? '' : callout(this.hits,combo)
+    // Keep the fifth-hit callout, then repeat it only when a rush starts.
+    const call=combo>calls.length && !trigger ? '' : callout(this.hits,combo)
     this.feedback({ type: 'hit', title, points, combo, call, impact:r.impact })
   }
 
@@ -616,6 +624,7 @@ export class Run {
     if (this.phase !== 'running') return
     this.elapsed += dt
     this.since += wallStep
+    if(this.since>CHAIN_TIME+1e-8)this.combo=0
     this.boost=this.boost<=wallStep+1e-8 ? 0 : this.boost-wallStep
     this.fenceCooldown=Math.max(0,this.fenceCooldown-dt)
     if (p.slide > 0) {

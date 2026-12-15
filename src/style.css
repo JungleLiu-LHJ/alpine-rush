@@ -241,6 +241,20 @@ h2{font-weight:900;font-style:italic;font-size:34px;margin:6px 0 8px}
 @media(max-height:520px) and (max-width:720px){.stats span{display:none}.brand svg{display:none}.stats{left:42%}.round{width:32px;height:32px}}
 #chain{position:absolute;left:var(--left);top:calc(var(--top) + 72px);padding:8px 14px;color:white;background:#101f37aa;border-radius:9px;min-width:98px;overflow:hidden;font-size:14px;font-weight:700;text-align:center}
 #timebar{display:block;position:absolute;inset:auto 0 0;background:var(--lime);height:3px;transform-origin:left}
+#chain:has(#rushGoal:not([hidden])){background:#0b203cef;box-shadow:0 2px 8px #09203b38;--timer:var(--lime)}
+#chain.urgent:has(#rushGoal:not([hidden])){--timer:#ffac59}
+#rushGoal{white-space:nowrap;font-size:12px;line-height:1.6}
+#rushGoal div{display:flex;align-items:center;justify-content:center;gap:4px;color:var(--lime)}
+#rushGoal svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+#rushCount{font:italic 800 27px/1 var(--num)}
+#chainTime{font-variant-numeric:tabular-nums;color:var(--timer)}
+#chain.urgent #timebar{background:var(--timer)}
+@media(max-width:680px),(max-height:520px){
+  #chain:has(#rushGoal:not([hidden])){padding:5px 6px 6px}
+  #rushGoal{font-size:10px}
+  #rushCount{font-size:21px}
+  #rushGoal svg{width:13px;height:13px}
+}
 #call{position:absolute;bottom:92%;left:50%;transform:translateX(-50%);color:#fff;font:clamp(23px,2.5vw,39px)/1 'Racing Sans One';text-shadow:0 3px 8px #082547a1}
 @media(max-width:680px){#chain{top:calc(var(--top) + 106px);padding:6px 9px;min-width:65px;font-size:12px}#pop{top:27%}}
 @media(max-height:520px){#chain{top:16%;font-size:12px;padding:5px 7px}#pop{top:27%}#call{font-size:22px}}
@@ -345,8 +359,9 @@ body:lang(en):not([data-phase=running]) .brand b{display:none}
   #chain{top:calc(var(--top) + 106px)}
   #pop{top:max(27%,calc(var(--top) + 164px))}
 }
-@media(max-width:380px) and (min-height:521px){
-  #rush,#surface{left:calc(50% + 22px)}
+@media(max-width:420px) and (min-height:521px){
+  #rush{left:calc(50% + 22px)}
+  #surface{left:calc(50% + 36px);gap:5px}
 }
 @media(max-width:520px){
   .brand svg{display:none}
