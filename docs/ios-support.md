@@ -1,10 +1,10 @@
-# Alpine Rush for iOS · 雪道狂飙 · アルペンラッシュ
+# Slope Riot for iOS · 雪道狂飙 · スロープライオット
 
 [Privacy policy](#privacy-policy) · [Support](#support) · [隐私政策](#隐私政策) · [技术支持](#技术支持) · [プライバシーポリシー](#プライバシーポリシー) · [サポート](#サポート)
 
 ## Privacy policy
 
-Alpine Rush for iOS works offline. No account, ads or third-party analytics are used. The developer does not collect personal data or track players through this app.
+Slope Riot for iOS works offline. No account, ads or third-party analytics are used. The developer does not collect personal data or track players through this app.
 
 Best score, distance, language and sound settings stay on your device. Deleting the app clears these records. Tilt steering uses device motion during a run. Readings are never saved or sent. Tap the phone icon to switch it off.
 
@@ -14,7 +14,7 @@ Highlights use game frames only, without the camera or microphone. When you choo
 
 ## Support
 
-Alpine Rush runs on iPhone with iOS 17 or later. Tap **Start Run** to begin. Tap the phone icon to switch between tilt and touch controls. If tilt is unavailable, use the arrows or drag on the snow. Open **?** for a full guide.
+Slope Riot runs on iPhone with iOS 17 or later. Tap **Start Run** to begin. Tap the phone icon to switch between tilt and touch controls. If tilt is unavailable, use the arrows or drag on the snow. Open **?** for a full guide.
 
 The game pauses when interrupted. Tap **Resume** to continue. If sharing a moving highlight is unavailable, you can still share a still image from the results screen.
 
@@ -40,7 +40,7 @@ Use [TestFlight feedback](https://testflight.apple.com/) for beta reports, or [o
 
 ## プライバシーポリシー
 
-iOS 版「アルペンラッシュ」はオフラインで遊べます。登録、広告、外部の解析ツールはありません。開発者はこのアプリを通じて個人データを収集したり、利用者を追跡したりしません。
+iOS 版「スロープライオット」はオフラインで遊べます。登録、広告、外部の解析ツールはありません。開発者はこのアプリを通じて個人データを収集したり、利用者を追跡したりしません。
 
 ベストスコア、最長距離、言語、サウンド設定は端末内に保存されます。アプリを削除すると消去されます。傾き操作には滑走中だけ端末の動きを使用し、記録や送信はしません。スマホのアイコンでオフにできます。
 
