@@ -26,7 +26,7 @@ const mistakes: Record<Style, Moment[]> = {
 
 export function maybeFall(r:Rider, playerS:number, dt:number, random:()=>number, route:Route):boolean {
   const ahead=r.s-playerS
-  if(playerS<35 || ahead<5 || ahead>32 || r.fall || r.impact || r.behavior!=='cruise' || dt<=0)return false
+  if(playerS<35 || ahead<5 || ahead>32 || r.child || r.fall || r.impact || r.behavior!=='cruise' || dt<=0)return false
 
   const phase=r.phase/(2*Math.PI)
   const last=phase-dt*r.frequency/(2*Math.PI)

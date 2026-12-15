@@ -12,3 +12,7 @@
 参考了这些系列的滑雪用途、外壳、保暖、背带及工装等类别。拼色、装饰、轮廓和宽松程度为游戏自行设计，未使用商品照片、商标贴图或品牌模型，颜色与细节可能和在售款不同。
 
 平花选手穿宽肩短外套，雪裤的裤腰落在臀部下方，露出花四角内裤的撞色松紧带和大朵白花。宽裤脚层层堆在雪靴上，头戴针织帽，头盔用绑带挂在腰侧。部分推坡和落叶飘选手会穿戴小乌龟护臀与护膝。饰品、雪镜和衣裤均用几何体与顶点颜色绘制。
+
+## 儿童单板雪服
+
+[儿童模型](src/child.ts) 参考了 [CoolCasc 熊猫头盔套](https://www.littleskiers.co.uk/products/cool-casc-animals-helmet-cover-panda?variant=47524359438643) 的立体耳朵和 [Burton 幼儿连体雪服](https://snowskierswarehouse.com.au/products/burton-toddlers-2l-snow-one-piece-safari-18m) 的亮色搭配。三套造型分别是粉紫小兔、薄荷绿熊猫和橙黄小熊。每套都配有同款动物脸背包，方便从背后辨认。模型全部用游戏内几何体绘制，没有打包商品照片。

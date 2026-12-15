@@ -17,9 +17,7 @@ export class Tilt {
   // Preselect on touch devices. Wait for the start gesture before requesting access.
   private selected=matchMedia('(pointer: coarse)').matches && window.isSecureContext && !!window.DeviceOrientationEvent
   private pending?:Promise<void>
-  private calibrate=true
-  private zero=0
-  private last=0
+  private last?:number
   private timer=0
   private angle=0
   constructor(private button:HTMLElement,private notify:(message:string)=>void){
@@ -41,9 +39,8 @@ export class Tilt {
   }
   private reset=()=>{
     document.body.classList.remove('tilt-ready')
-    this.calibrate=true
     this.direction=0
-    this.last=0
+    this.last=undefined
   }
   private read=(e:DeviceOrientationEvent)=>{
     if(e.gamma==null || e.beta==null||!this.enabled || document.hidden)return
@@ -53,15 +50,15 @@ export class Tilt {
     const value=roll(e.beta,e.gamma,angle)
     if(!Number.isFinite(value))return
     const now=performance.now()
-    if(this.calibrate){
-      this.zero=value
-      this.calibrate=false
+    const target=tiltSteer(value)
+    if(this.last===undefined){
+      this.direction=target
       document.body.classList.add('tilt-ready')
-      this.notify('已校准 · 左右倾斜手机转向')
+      this.notify('左右倾斜转向，放平回正')
       clearTimeout(this.timer)
+    }else{
+      this.direction+=(target-this.direction)*(1-Math.exp(-Math.max(8,now-this.last)/62))
     }
-    const target=tiltSteer(value-this.zero)
-    this.direction+=(target-this.direction)*(1-Math.exp(-Math.max(8,now-this.last)/62))
     this.last=now
   }
   private stop(message:string){
@@ -87,10 +84,10 @@ export class Tilt {
       this.reset()
       this.enabled=true
       this.refresh()
-      this.notify('保持平稳，正在校准…')
+      this.notify('等待方向数据…')
       window.addEventListener('deviceorientation',this.read)
       this.timer=window.setTimeout(()=>{
-        if(this.calibrate)this.stop('未收到方向数据，请用触控')
+        if(this.last===undefined)this.stop('未收到方向数据，请用触控')
       },2600)
     }catch{this.stop('未获得方向权限，请用触控')}
   }

@@ -1,10 +1,10 @@
-import {locale,setLocale,t} from './i18n'
+import {browserLocale,locale,locales,setLocale,t} from './i18n'
 import {CHAIN_TIME} from './announcer'
 import {Tilt} from './tilt'
 import {colors, names, shapes} from './route'
 import './style.css'
 import { TextureLoader } from 'three'
-import { Run, neutral, clamp, type Feedback, type Rider } from './game'
+import { Run, neutral, clamp, BOOST_TIME, type Feedback, type Rider } from './game'
 import { View } from './view'
 import { SnowSound } from './sound'
 import { RunShare } from './share'
@@ -86,9 +86,26 @@ function refreshLanguage(){
   tilt.refresh()
   if(dialog)renderPanel()
 }
-try{setLocale(localStorage.getItem('rush-language')??'')}catch{}
-refreshLanguage()
+const defaultLanguage=document.documentElement.dataset.defaultLanguage
+let followBrowser=!defaultLanguage
+if(defaultLanguage)setLocale(defaultLanguage)
+try{
+  const saved=localStorage.getItem('rush-language')
+  if(saved && locales.some(lang=>lang===saved)){
+    followBrowser=false
+    setLocale(saved)
+  }
+}catch{}
+function syncBrowserLanguage(){
+  if(!followBrowser)return
+  setLocale(browserLocale(navigator.languages?.length?navigator.languages:[navigator.language || 'en']))
+  refreshLanguage()
+}
+if(followBrowser)syncBrowserLanguage()
+else refreshLanguage()
+window.addEventListener('languagechange',syncBrowserLanguage)
 language.onchange=()=>{
+  followBrowser=false
   setLocale(language.value)
   try{localStorage.setItem('rush-language',locale)}catch{}
   show('message',false)
@@ -125,6 +142,7 @@ function save(){
 function handle(e:Feedback){
   sound.event(e)
   if(e.type==='land'||e.type==='crash')view.powder.burst(run)
+  if(e.type==='fence')view.rebound(run)
   if(e.type==='hit'){
     show('message',false)
     void sound.announce(e.call)
@@ -132,7 +150,8 @@ function handle(e:Feedback){
     show('call',!!e.call)
     view.strike(e.impact)
     share.highlight.hit(e.impact)
-    slowMotion=.31+.08*e.impact.force
+    // Keep the rush moving through clustered hits.
+    slowMotion=e.impact.boosted?0:.31+.08*e.impact.force
     const pop=el('pop')
     pop.querySelector('b')!.textContent='+'+e.points
     pop.querySelector('span')!.textContent=t(e.title)+(e.combo>1?' ×'+Math.min(e.combo,5):'')
@@ -150,7 +169,6 @@ function sync(){
   language.hidden=!dialog&&run.phase!=='ready'
   show('intro',run.phase==='ready'&&!dialog)
   show('pause',live)
-  show('surface',live)
   show('how',live||run.phase==='ready')
   show('veil',!!dialog)
   el('hud').inert=!!dialog
@@ -329,17 +347,26 @@ window.addEventListener('contextmenu',e=>{if(!share.dialog.open)e.preventDefault
 const skills=[...document.querySelectorAll<HTMLElement>('[data-key]')]
 function hud(){
   const p=run.p
+  const live=run.phase==='running'
+  const rushing=run.boost>0
+  const spin=run.spin.direction
   const speed=Math.round(p.speed*3.6)
   label('score',run.score)
   label('distance',Math.floor(p.s))
   if(label('speed',speed)){
     el('meter').style.strokeDasharray=clamp(speed/1.1,1,100)+' 100'
   }
-  const chain=run.phase==='running'&&run.hits>0&&run.since<CHAIN_TIME
+  const chain=live&&run.hits>0&&run.since<CHAIN_TIME
   show('chain',chain)
   if(chain){
     label('streak',run.combo+' '+t('连击'))
     el('timebar').style.transform='scaleX('+(1-run.since/CHAIN_TIME)+')'
+  }
+  show('surface',live&&!rushing)
+  show('rush',live&&rushing)
+  if(rushing){
+    label('rushTime',(Math.ceil(run.boost*10)/10).toFixed(1)+' s')
+    el('rushBar').style.transform='scaleX('+run.boost/BOOST_TIME+')'
   }
   const route=run.route
   const area=route.difficulty(p.s)
@@ -358,7 +385,7 @@ function hud(){
   for(const r of run.riders){
     if(r.alert && !r.fall && r.s>p.s-.6 && r.s<(danger?.s??p.s+40))danger=r
   }
-  const landing=p.flight && p.skid>.42
+  const landing=p.flight && !spin && p.skid>.42
   const edge=route.width(p.s)
   const risk=Math.max(p.risk,p.catchRisk)
   const fork=route.island(p.s+clamp(p.speed*1.78,18,40))>0 && Math.abs(p.x)<3.8
@@ -367,28 +394,32 @@ function hud(){
   else if(risk>.34)warn=p.catchRisk>p.risk?'小心卡刃！回正减速':'重心不稳，松开方向'
   else if(p.turnHold>.9)warn='转弯过大，正在刹停'
   else if(fork)warn='前方岔路   ↖  左走面条雪  ·  右走冰面  ↗'
-  else if(Math.abs(p.x)>edge-2.55 && p.vx*p.x>=0)warn='接近护网，向内转弯'
+  else if(Math.abs(p.x)>edge-2.55 && p.vx*p.x>=0)warn='护网会弹回，注意转向'
   else if(danger?.style==='贴地刻滑')warn='贴地刻滑！可下铲或跳过'
   else if(danger)warn=danger.behavior==='cut'?'小心横切！跳过或绕开':'前方急停！'
-  const cue=!warn && run.slideCue()
+  if(rushing)warn=''
+  const cue=!rushing && !warn && run.slideCue()
   if(cue)warn='现在下铲！'
-  const pace=!warn && run.phase==='running' && (p.straight>.12 || !!p.slide)
-  show('boost',pace)
+  const pace=spin ? t(spin<0?'左转体':'右转体')+' 360°' : p.queuedSlide ? t('落地接铲')
+    : rushing ? '' : p.slide ? t('下铲减速') : p.straight>.12 ? t('直板加速') : ''
+  show('boost',live && !warn && !!pace)
   if(pace){
-    label('pace',p.slide?t('下铲减速'):t('直板加速'))
-    el('boost').classList.toggle('slowing',!!p.slide)
+    label('pace',pace)
+    el('boost').classList.toggle('slowing',!!p.slide||p.queuedSlide&&!spin)
+    el('boost').classList.toggle('spin-left',spin<0)
+    el('boost').classList.toggle('spin-right',spin>0)
   }
   label('warning',t(warn))
   el('warning').classList.toggle('cue',cue)
-  el('warning').classList.toggle('danger',!p.stopped&&!!(danger||risk>.34||landing||fork||Math.abs(p.x)>edge-2.55))
-  show('warning',!!warn&&run.phase==='running')
-  show('balance',risk>.34&&run.phase==='running')
+  el('warning').classList.toggle('danger',!p.stopped&&!!(danger||risk>.34||landing||fork))
+  show('warning',!!warn&&live)
+  show('balance',risk>.34&&live)
   if(risk>.34)el('balance').firstElementChild!.setAttribute('style','width:'+risk*100+'%')
   for(const b of skills){
     const slide=b.dataset.key==='slide'
     b.classList.toggle('cue',slide&&cue)
-    b.classList.toggle('active',slide?!!p.slide:!!p.flight)
-    b.classList.toggle('cooldown',p.stopped||(slide?!!p.recover||!!p.flight:!!p.slide))
+    b.classList.toggle('active',slide?!!p.slide||p.queuedSlide:!!p.flight)
+    b.classList.toggle('cooldown',p.stopped||(slide?!!p.recover&&!p.flight:!!p.slide))
   }
 }
 let last=0,accum=0,prev=''

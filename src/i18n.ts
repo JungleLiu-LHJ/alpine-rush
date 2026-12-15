@@ -1,6 +1,15 @@
 export const locales = ['zh-CN', 'en', 'ja'] as const
 export type Locale = typeof locales[number]
-export let locale: Locale = 'zh-CN'
+export let locale: Locale = 'en'
+
+export function browserLocale(languages:readonly string[]):Locale{
+  for(const tag of languages){
+    const lang=tag.toLowerCase().split('-')[0]
+    if(lang==='zh')return 'zh-CN'
+    if(lang==='ja'||lang==='en')return lang
+  }
+  return 'en'
+}
 export function setLocale(value:string){
   const selected=locales.find(lang=>lang===value)
   if(selected)locale=selected
@@ -90,7 +99,7 @@ const translations: Record<string, [string,string]> = {
   '重心不稳，松开方向':['Off balance! Stop turning','バランス注意！ターンをやめよう'],
   '转弯过大，正在刹停':['Turn too sharp! Slowing to a stop','曲がりすぎ！もうすぐ停止'],
   '前方岔路   ↖  左走面条雪  ·  右走冰面  ↗':['Fork ahead  ↖ Corduroy · Ice ↗','分岐あり  ↖ コーデュロイ・氷 ↗'],
-  '接近护网，向内转弯':['Fence ahead! Turn inward','ネットに注意！内側へ'],
+  '护网会弹回，注意转向':['Fence ahead · Steer inward','ネットで跳ね返るよ！内側へ'],
   '贴地刻滑！可下铲或跳过':['Low carve! Slide or jump','ユーロカーブ！スライドかジャンプ'],
   '小心横切！跳过或绕开':['Crossing rider! Jump or dodge','横切り注意！ジャンプか回避'],
   '前方急停！':['Sudden stop ahead!','前方で急停止！'],
@@ -100,16 +109,16 @@ const translations: Record<string, [string,string]> = {
   '已切换回触控转向':['Touch steering on','タッチ操作に戻しました'],
   '关闭重力转向':['Disable tilt steering','傾き操作をオフ'],
   '开启重力转向':['Enable tilt steering','傾き操作をオン'],
-  '已校准 · 左右倾斜手机转向':['Ready! Tilt left or right to steer','調整完了！左右に傾けてターン'],
+  '左右倾斜转向，放平回正':['Tilt to steer, level to go straight','左右に傾けてターン、水平に戻して直進'],
   '重力转向需要 HTTPS，当前可用触控':['Tilt requires HTTPS. Use touch controls.','傾き操作には HTTPS が必要です。タッチで操作してください'],
   '浏览器不支持方向传感器，请用触控':['Tilt unavailable. Use touch controls.','傾き操作は非対応です。タッチで操作してください'],
   '未获得方向权限，请用触控':['Motion access denied. Use touch controls.','センサーの許可がありません。タッチで操作してください'],
-  '保持平稳，正在校准…':['Hold steady while calibrating…','調整中…スマホを動かさないでください'],
+  '等待方向数据…':['Waiting for motion data…','センサーのデータを待っています…'],
   '未收到方向数据，请用触控':['No motion data. Use touch controls.','センサーの反応がありません。タッチで操作してください'],
   '正面相撞':['Head-on collision','正面衝突'],
+  '被救援雪地摩托撞飞':['You were hit by a rescue snowmobile','救助スノーモービルに跳ね飛ばされた'],
   '撞上急停的滑手':['You hit a rider who stopped suddenly','急停止した相手に衝突'],
   '被横切的单板铲倒':['A crossing snowboarder took you out','横切ったボーダーに巻き込まれた'],
-  '冲出雪道':['You went off course','コースアウト'],
   '压刃过猛，重心失衡':['You leaned too far into the turn','板を立てすぎてバランスを崩した'],
   '落地时雪板横滑':['You skidded on landing','着地で板が横滑りした'],
   '高速转弯卡刃':['You caught an edge at high speed','高速ターンで逆エッジ'],
@@ -120,6 +129,13 @@ const translations: Record<string, [string,string]> = {
   '凌空踩踏':['Stomp','ジャンププレス'],
   '飞身撞击':['Air hit','空中アタック'],
   '贴地横铲':['Slide','スライド'],
+  '转体撞击':['Spin hit','回転アタック'],
+  '转体踩踏':['Spin stomp','回転プレス'],
+  '无敌冲撞':['Rush hit','無敵アタック'],
+  '无敌加速':['Invincible rush','無敵ブースト'],
+  '左转体':['Spin left','左回転'],
+  '右转体':['Spin right','右回転'],
+  '落地接铲':['Slide on landing','着地スライド'],
   '单板':['Snowboard','スノーボード'],
   '双板':['Skis','スキー'],
   '新手推坡':['Beginner sideslip','サイドスリップ'],
@@ -138,16 +154,18 @@ const translations: Record<string, [string,string]> = {
   '自由式':['Freestyle','フリースタイル'],
   '刻滑':['Carving','カービング'],
   '用 ← → 或 A D 转向，按住 ↑ 加速，按 S 减速。也能用鼠标按住雪面拖动。':["Use ← → or A and D to steer. Hold ↑ to accelerate or S to brake. You can also drag on the snow with your mouse.", "← → または A・D でターン。↑ を長押しで加速、S で減速。マウスで雪面をドラッグしても曲がれます。"],
-  '手机默认用重力转向。开始时握稳手机，按提示允许访问方向，校准后左右倾斜。点右上角手机图标可切换。也可按左右箭头或拖动雪面转弯，上拖加速，下拖减速。':["Hold your phone steady at the start and allow motion access if prompted. Once calibrated, tilt to steer. Tap the phone icon to switch modes. You can also use the arrows or drag to turn. Drag up to speed up or down to brake.", "スマホを動かさずに持ち、表示に従ってセンサーの使用を許可します。調整後は左右に傾けてターン。右上のスマホアイコンで操作を切り替えられます。矢印や雪面のドラッグでも曲がれます。上にドラッグで加速、下で減速。"],
-  '回正雪板会自动加速。在缓坡上或低速时，持续急转会横板刹停。松开方向和刹车即可起滑。陡坡高速急转容易卡刃，冰面上要更早回正减速。':["Go straight to build speed. On gentle slopes or at low speed, hold a sharp turn to skid to a stop. Release steering and brake to start again. Fast turns on steep slopes can catch an edge. Straighten up and slow down earlier on ice.", "直進すると自動で加速します。緩斜面や低速時に急ターンを続けると、板が横を向いて止まります。ターンとブレーキを解除すると再発進できます。急斜面での高速ターンは逆エッジに注意。氷の上では早めに板を戻して減速しましょう。"],
+  '按提示授权后，左右倾斜手机转弯，放平直行。点手机图标切换为方向键。拖动雪面也能转弯，上拖加速、下拖减速。':["Allow motion access, then tilt to turn or level your phone to go straight. Tap the phone icon to switch to arrows. Drag to steer, up to accelerate or down to brake.", "センサーの使用を許可したら、スマホを左右に傾けてターン。水平にすると直進します。スマホのアイコンで矢印操作に切り替えられます。雪面をドラッグしても曲がれます。上にドラッグで加速、下で減速。"],
+  '直行自动加速。缓坡或低速急转会刹停，松开方向和刹车即可起滑。陡坡急转容易卡刃，冰面要提前减速。':["Go straight to build speed. A tight turn on gentle slopes or at low speed can stop you. Release steering and brake to restart. Avoid sharp turns on steep slopes and slow down early on ice.", "直進で自動加速。緩斜面や低速で急ターンすると止まります。ターンとブレーキを解除すると再発進できます。急斜面での逆エッジに注意し、氷の上では早めに減速しましょう。"],
   '下铲会减速，等快追上时再按 ↓。':["Sliding slows you down. Press ↓ just before you reach a rival. ", "スライドすると減速します。相手に追いつく直前に ↓ を押しましょう。"],
   '下铲会减速，等快追上时再点下铲。':["Sliding slows you down. Tap Slide just before you reach a rival. ", "スライドすると減速します。相手に追いつく直前に「スライド」をタップ。"],
-  '铲倒对手得 100 分，直接撞上会摔倒。':["A slide takedown earns 100 points. A direct collision ends your run.", "相手を倒すと100点。正面からぶつかると転倒します。"],
-  '按空格':["Press Space to jump. ", "スペースキーでジャンプ。"],
-  '点跳跃':["Tap Jump. ", "「ジャンプ」をタップ。"],
-  '腾空撞击得 200 分，落下踩中得 300 分。滑上蓝色跳台自动起跳，踩中得 500 分。5 秒内接着击倒可连击，得分最高 5 倍。':["Hit a rival in midair for 200 points or land on them for 300. Blue ramps launch you automatically. Land on a rival after a ramp for 500. Chain takedowns within 5 seconds for up to 5× points.", "空中でぶつかると200点、上から踏むと300点。青いジャンプ台では自動で飛び、踏みつけると500点。5秒以内に次の相手を倒すとコンボが続き、得点は最大5倍になります。"],
+  '铲倒对手得 100 分，高速下铲会扬起雪墙。':['Slide into a rival for 100 points. At speed, your skis throw up a wall of snow.','スライドで倒すと100点。高速時は雪煙が壁のように舞い上がります。'],
+  '按空格起跳，按住 ← 或 → 转体一圈。':['Press Space to jump, then hold ← or → to spin 360°. ', 'スペースキーでジャンプし、← または → を長押しして1回転。'],
+  '点跳跃，再向一侧倾斜手机或按住方向键，转体一圈。':['Tap Jump, then tilt your phone to one side or hold an arrow to spin 360°. ', '「ジャンプ」の後、スマホを片側に傾け続けるか、矢印を長押しして1回転。'],
+  '空中按下铲，落地就能接铲。':['Press Slide in midair to slide as you land.', '空中でスライドを押すと着地と同時にスライド。'],
+  '腾空撞击得 200 分，落下踩中得 300 分。蓝色跳台自动起跳，踩中得 500 分。转体命中额外加 100 分。':["Earn 200 points for an air hit or 300 for a stomp. Blue ramps launch you automatically for a 500-point stomp. A spin adds 100 points to the hit.", "空中での衝突は200点、踏みつけは300点。青いジャンプ台は自動で飛び、踏みつけると500点。回転を加えるとさらに100点。"],
+  '每次击倒后 5 秒内再击倒对手，得分最高 5 倍。五连击触发 4 秒无敌加速，直接撞飞对手。':['Chain hits within 5 seconds for up to 5× points. A 5-hit combo gives you 4 seconds of invincible speed. Ram rivals to send them flying.', '5秒以内に次の相手を倒すと得点が最大5倍に。5コンボで4秒間の無敵ブーストが発動し、触れた相手を吹き飛ばします。'],
   '坡越陡，提速越快。碎雪阻力大，压实雪适中。岔路左侧的面条雪抓边稳，右侧冰面提速快、刹车慢。':["Steeper runs build speed faster. Chopped snow slows you more than packed snow. At forks, go left for grip on corduroy or right for speed on ice. Allow more room to brake on ice.", "急斜面ほど加速します。荒れ雪は圧雪よりも抵抗が大きくなります。分岐の左はエッジが効くコーデュロイ、右は加速しやすく止まりにくいアイスバーンです。"],
-  '贴地刻滑的对手也能铲倒。遇到突然横切的单板要绕开或跳过，下铲会被带倒。小心前方急停的滑手，落地前松开方向。':["You can slide into riders carving low. If a snowboarder cuts across your path, dodge or jump. Sliding into them will make you fall. Watch for sudden stops ahead and stop turning before landing.", "ユーロカーブ中の相手もスライドで倒せます。突然横切るボーダーにはスライドすると巻き込まれるので、避けるか飛び越えましょう。前方の急停止に注意し、着地前にターンをやめましょう。"],
+  '碰到两侧护网会弹回。避开岔路树岛和急停的滑手。贴地刻滑可以铲倒，突然横切的单板要绕开或跳过。':['You bounce off the side nets. Avoid trees at forks and riders who stop suddenly. Slide into low carvers, but dodge or jump over crossing boarders.', '両側のネットに当たると跳ね返ります。分岐の木や急停止に注意。ユーロカーブはスライドで倒せます。横切るボーダーは避けるか飛び越えましょう。'],
   'First Blood':['First Blood','初撃'],
   'Double Kill':['Double Kill','ダブルキル'],
   'Triple Kill':['Triple Kill','トリプルキル'],

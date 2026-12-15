@@ -62,10 +62,12 @@ test('first jump lip automatically launches and lines up with a moving snowboard
   assert.equal(events.find(e=>e.type==='hit')?.impact.board,true)
   assert.equal(run.p.flight,0)
 })
-test('steering into a fence, sideways landing and repeated overload each have a distinct cause',()=>{
-  // A sustained shallow turn crosses the fence without a low-speed stop.
-  assert.equal(simulate(500,()=>({steer:.55})).run.cause,'冲出雪道')
-  assert.equal(simulate(250,(g,i)=>{if(!i)g.jump();return {steer:1}}).run.cause,'落地时雪板横滑')
+test('a glancing fence contact is playable, while late sideways landings and overload still cause falls',()=>{
+  const fence=simulate(500,()=>({steer:.55}))
+  assert.ok(fence.events.some(e=>e.type==='fence'))
+  assert.equal(fence.run.phase,'running')
+  // Steering too late to complete a 360 can still cause a sideways landing.
+  assert.equal(simulate(250,(g,i)=>{if(!i)g.jump();return {steer:i>=60?1:0}}).run.cause,'落地时雪板横滑')
   const {run}=simulate(950,(g,i)=>{
     g.riders=[]
     return {steer:Math.floor(i/38)%2?-1:1,tuck:true}
@@ -325,6 +327,7 @@ test('streaming terrain and NPC pools remain bounded over a 5 km downhill',()=>{
     for(const r of g.riders)styles.add(r.style)
     // Suppress contacts only, keeping all distant traffic and spawn logic active.
     g.riders=g.riders.filter(r=>r.s-g.p.s>3)
+    if(g.snowmobile && g.snowmobile.s-g.p.s<3)g.snowmobile=undefined
     const steer=Math.max(-.48,Math.min(.48,(-4.1-g.p.x-g.p.vx*.29)*.38))
     g.step(dt,{...neutral(),steer})
     assert.ok(g.ramps.length<6)

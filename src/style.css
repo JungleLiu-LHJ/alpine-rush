@@ -76,6 +76,8 @@ nav{display:flex;gap:11px}
 #boost svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;transform:rotate(-90deg)}
 #boost.slowing{color:#ffcc83}
 #boost.slowing svg{transform:rotate(90deg)}
+#boost.spin-left svg{transform:rotate(180deg)}
+#boost.spin-right svg{transform:none}
 #controls{display:flex;align-items:center;position:absolute;bottom:var(--bottom);right:var(--right);gap:20px;padding:13px 19px;border-radius:15px;background:#142841a3}
 #controls div{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:600}
 #controls span{margin-left:4px}
@@ -119,9 +121,19 @@ h2{font-weight:900;font-style:italic;font-size:34px;margin:6px 0 8px}
 #result b{font-size:13px;opacity:.84}
 #result strong{font:italic 700 34px var(--num);display:block}
 #result div:first-child strong{color:var(--lime)}
-#guide{text-align:left;margin:20px 0 0}
-#guide p{display:flex;align-items:baseline;gap:10px;line-height:1.65;font-size:14px;margin:10px 0}
+.panel:has(#guide:not([hidden])){display:flex;flex-direction:column;width:min(560px,93vw);padding-block:24px}
+#guide{text-align:left;margin:15px 0 0;overflow-y:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#ffffff54 transparent}
+#guide p{display:flex;align-items:baseline;gap:10px;line-height:1.55;font-size:14px;margin:0 0 10px}
+#guide p:last-child{margin-bottom:0}
 #guide b{color:var(--lime);white-space:nowrap}
+#guide:not([hidden]) + #actions .primary{margin-top:18px}
+@media(max-height:620px){
+  .panel:has(#guide:not([hidden])){padding-block:12px}
+  .panel:has(#guide:not([hidden])) #tag{display:none}
+  .panel:has(#guide:not([hidden])) #heading{font-size:24px;margin:0}
+  .panel:has(#guide:not([hidden])) #panelLanguage{margin-top:5px}
+  #guide:not([hidden]) + #actions .primary{height:41px;margin-top:12px}
+}
 .panel .primary{height:53px;font-size:18px;min-width:185px;margin:26px auto 0;transform:skewX(-7deg);border-radius:13px}
 .text{margin:22px auto 0;color:#d7e4fa;font-size:14px}
 .mobile{display:none}
@@ -208,6 +220,11 @@ h2{font-weight:900;font-style:italic;font-size:34px;margin:6px 0 8px}
 }
 #surface{position:absolute;left:50%;top:calc(100% + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:12px;letter-spacing:.03em;padding:3px 11px 3px 3px;border-radius:20px;background:#10233ab8}
 #surface b{border-radius:15px;padding:3px 9px}
+#rush{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%) skewX(-7deg);display:flex;align-items:center;gap:7px;padding:4px 12px 6px 9px;border-radius:8px;background:var(--lime);color:var(--night);font-size:14px;white-space:nowrap;overflow:hidden;box-shadow:0 2px 13px #081d446b}
+#rush svg{width:19px;height:19px}
+#rushTime{min-width:36px;text-align:right;font:italic 800 20px/1.15 var(--num)}
+#rushBar{position:absolute;inset:auto 0 0;height:4px;background:var(--night);transform-origin:left}
+#hud:has(#rush:not([hidden])) #meter{stroke:white;filter:drop-shadow(0 0 4px var(--lime))}
 #grade{font-variant-numeric:tabular-nums;border-left:1px solid #ffffff59;padding-left:8px}
 @media(max-width:680px){#surface{top:98px;font-size:11px}}
 @media(max-height:520px){#surface{display:none}}
@@ -324,7 +341,12 @@ body:lang(en):not([data-phase=running]) .brand b{display:none}
 @media(max-width:820px) and (min-height:521px){
   .stats{top:52px}
   #surface{top:103px}
+  #rush{top:103px;font-size:12px;gap:4px;padding:3px 8px 6px}
   #chain{top:calc(var(--top) + 106px)}
+  #pop{top:max(27%,calc(var(--top) + 164px))}
+}
+@media(max-width:380px) and (min-height:521px){
+  #rush,#surface{left:calc(50% + 22px)}
 }
 @media(max-width:520px){
   .brand svg{display:none}
@@ -344,6 +366,11 @@ body:lang(en):not([data-phase=running]) .brand b{display:none}
   .stats span,.brand svg{display:none}
   .stats{left:40%;gap:6px;padding:0 9px}
   #slideTip{max-width:65vw}
+}
+@media(max-height:520px){
+  #rush{left:auto;right:0;top:calc(100% + 6px);transform:skewX(-7deg);font-size:11px;gap:3px;padding:3px 6px 5px}
+  #rush svg{width:15px;height:15px}
+  #rushTime{font-size:16px;min-width:28px}
 }
 @media(max-height:520px) and (max-width:620px){
   .stats{top:42px;left:50%}

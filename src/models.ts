@@ -71,7 +71,7 @@ export class Parts {
   }
 }
 
-function ski(a:Parts, board:boolean, accent:number) {
+export function ski(a:Parts, board:boolean, accent:number) {
   const half = board?.148:.056
   const len = board ? .82 : .94
   // Curved tips, sidecut and steel edges.
@@ -271,7 +271,7 @@ function guestHead(a:Parts,kit:Kit,street:boolean) {
 const farCache=new Map<string,T.BufferGeometry>()
 
 export type Pose = {
-  technique?:Technique; turn:number; time:number; slide:number; air:number; fall:number; spin:number; crouch:number
+  technique?:Technique; turn:number; time:number; slide:number; air:number; fall:number; spin:number; crouch:number; trick?:number
 }
 export function attach(m:T.Mesh, a:T.Vector3, b:T.Vector3) {
   m.position.copy(a)
@@ -537,13 +537,15 @@ export class Skier {
       },paint))
     }
   }
-  pose({turn,time,slide,air,fall,spin,crouch,technique}:Pose) {
+  pose({turn,time,slide,air,fall,spin,crouch,technique,trick=0}:Pose) {
     const wedge=technique?.wedge??0
     const stance=technique?.stance??1.05
     const spread=technique?.spread??.18
     const reach=technique?.arms??0
     const counter=technique?.counter??0
     const board=this.board, lift=clamp(air,0,1)
+    const twist=this.hero&&!board?trick*lift:0,coil=Math.abs(twist)
+    turn*=1-coil
     const f = clamp(fall*2.25,0,1)
     const tuck = crouch*.132 + lift*.236
     const wave = .021*Math.sin(time*6.4)
@@ -552,14 +554,15 @@ export class Skier {
     this.rig.rotation.set(f*1.57, f*spin*2.25, Math.sin(f*Math.PI)*spin*.9, 'YXZ')
     this.rig.position.set(0,f*.21,f*.59)
     this.chest.position.copy(hip)
-    this.chest.rotation.set((board?-.244:-.505)-.22*crouch+.52*slide+.08*lift,(board?stance:.19*turn)+counter,-turn*.32-slide*.56,board?'ZYX':'ZXY')
+    // Spot the landing with the head leading the shoulders and skis.
+    this.chest.rotation.set((board?-.244:-.505)-.22*crouch+.52*slide+.08*lift,(board?stance:.19*turn-twist*.38)+counter,-turn*.32-slide*.56,board?'ZYX':'ZXY')
     if(this.waistHelmet){
       const swing=Math.sin(time*4.6)
       this.waistHelmet.rotation.set(.21*swing+.48*lift,.4*swing,.34+.23*turn+.32*lift)
     }
     const onBody=(local:T.Vector3) => local.applyQuaternion(this.chest.quaternion).add(hip)
     this.head.position.copy(onBody(V(0,.748,-.041)))
-    this.head.rotation.set(-.105-.11*crouch,board?stance*.35+counter*.35:.32*turn+counter*.29,-turn*.24-slide*.27,'ZXY')
+    this.head.rotation.set(-.105-.11*crouch,board?stance*.35+counter*.35:.32*turn+counter*.29-twist*.72,-turn*.24-slide*.27,'ZXY')
     if(board) {
       this.blades[0].position.y=.003+.05*Math.abs(turn)
       this.blades[0].rotation.z=-turn*.397
@@ -577,8 +580,20 @@ export class Skier {
       const thigh=hip.clone().add(board?V(.035*sign,0,-.114*sign):V(.101*sign,0,0))
       const knee = V(foot.x*.82+turn*.205-(board?.224:0)+.115*slide ,.505+this.rise*.56-.12*lift-.075*stride-.225*slide-.068*crouch+wave*.6,
         (board?foot.z*.82-.053:foot.z*.48-.155)-.114*lift-.06*crouch+.023*slide)
+      const ankle=V(0,.16,0)
+      if(coil){
+        // Lift the inside ski above the other as the tips cross.
+        const inside=sign*Math.sign(twist),blade=this.blades[i]
+        foot.lerp(V(sign*.17,.14+inside*.085,.11+inside*.063),coil)
+        blade.position.copy(foot)
+        blade.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(.19+inside*.06,.53*sign,-.13*sign)),coil)
+        this.feet[i].position.copy(foot)
+        this.feet[i].quaternion.slerp(blade.quaternion,coil)
+        ankle.applyQuaternion(this.feet[i].quaternion)
+        knee.lerp(hinge(thigh,ankle.clone().add(foot),.412,.36,V(sign*.36,0,-1)),coil)
+      }
       attach(this.thighs[i],thigh,knee)
-      attach(this.shins[i],knee,foot.clone().add(V(0,.16,0)))
+      attach(this.shins[i],knee,ankle.add(foot))
       if(this.kneePads[i]){
         const shin=this.shins[i],pad=this.kneePads[i]
         const forward=V(-1,0,0).applyQuaternion(shin.quaternion.clone().invert())
@@ -589,7 +604,11 @@ export class Skier {
       const swing=Math.sin(time*3.1+sign)*.034
       const elbow=top.clone().add(V(sign*(.209+.12*lift+.08*slide+.061*reach),-.264+.15*lift+.17*reach+stride*.084+f*.23,swing+.034*sign+.084))
       const hand=elbow.clone().add(V(sign*(.138+.21*lift+.12*slide+Math.max(0,-stride)*.137),-.132+.21*lift+.093*reach+stride*.07+.14*f,-.215+.127*lift+.21*slide))
-      if(board) {
+      if(coil){
+        const offset=V(sign*.1,-.1,-.41).applyQuaternion(this.chest.quaternion)
+        hand.lerp(offset.add(top),coil)
+        elbow.lerp(hinge(top,hand,.325,.31,V(sign,-.75,.25)),coil)
+      }else if(board) {
         elbow.x-=sign*.077
         elbow.z-=sign*.122
         hand.x-=sign*.178

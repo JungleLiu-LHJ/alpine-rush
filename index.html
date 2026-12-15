@@ -37,6 +37,10 @@
         <div><svg><use href="#flag"/></svg><span>距离</span><strong id="distance">0</strong><em>m</em></div>
       </div>
       <div id="surface" class="glass" hidden><b></b><span></span><span id="grade"></span></div>
+      <div id="rush" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1 22 5v6q-1 8-10 12Q3 19 2 11V5Z" fill="currentColor"/><path d="M14 4 7 13h4l-1 6 7-9h-4Z" fill="#deff34"/></svg>
+        <b>无敌加速</b><span id="rushTime"></span><i id="rushBar"></i>
+      </div>
       <nav>
         <select id="language" class="glass" aria-label="语言">
           <option lang="zh-CN" value="zh-CN">中文</option>
@@ -110,13 +114,15 @@
         </a>
       </div>
       <div id="record"></div>
-      <div id="guide">
-        <p><b>转弯</b><span class="desk">用 ← → 或 A D 转向，按住 ↑ 加速，按 S 减速。也能用鼠标按住雪面拖动。</span><span class="mobile">手机默认用重力转向。开始时握稳手机，按提示允许访问方向，校准后左右倾斜。点右上角手机图标可切换。也可按左右箭头或拖动雪面转弯，上拖加速，下拖减速。</span></p>
-        <p><b>控速</b><span>回正雪板会自动加速。在缓坡上或低速时，持续急转会横板刹停。松开方向和刹车即可起滑。陡坡高速急转容易卡刃，冰面上要更早回正减速。</span></p>
-        <p><b>下铲</b><span><span class="desk">下铲会减速，等快追上时再按 ↓。</span><span class="mobile">下铲会减速，等快追上时再点下铲。</span>铲倒对手得 100 分，直接撞上会摔倒。</span></p>
-        <p><b>跳跃</b><span><span class="desk">按空格</span><span class="mobile">点跳跃</span>腾空撞击得 200 分，落下踩中得 300 分。滑上蓝色跳台自动起跳，踩中得 500 分。5 秒内接着击倒可连击，得分最高 5 倍。</span></p>
+      <div id="guide" tabindex="0">
+        <p><b>转弯</b><span class="desk">用 ← → 或 A D 转向，按住 ↑ 加速，按 S 减速。也能用鼠标按住雪面拖动。</span><span class="mobile">按提示授权后，左右倾斜手机转弯，放平直行。点手机图标切换为方向键。拖动雪面也能转弯，上拖加速、下拖减速。</span></p>
+        <p><b>下铲</b><span><span class="desk">下铲会减速，等快追上时再按 ↓。</span><span class="mobile">下铲会减速，等快追上时再点下铲。</span>铲倒对手得 100 分，高速下铲会扬起雪墙。</span></p>
+        <p><b>跳跃</b><span><span class="desk">按空格起跳，按住 ← 或 → 转体一圈。</span><span class="mobile">点跳跃，再向一侧倾斜手机或按住方向键，转体一圈。</span>空中按下铲，落地就能接铲。</span></p>
+        <p><b>连击</b><span>每次击倒后 5 秒内再击倒对手，得分最高 5 倍。五连击触发 4 秒无敌加速，直接撞飞对手。</span></p>
+        <p><b>得分</b><span>腾空撞击得 200 分，落下踩中得 300 分。蓝色跳台自动起跳，踩中得 500 分。转体命中额外加 100 分。</span></p>
+        <p><b>控速</b><span>直行自动加速。缓坡或低速急转会刹停，松开方向和刹车即可起滑。陡坡急转容易卡刃，冰面要提前减速。</span></p>
         <p><b>雪道</b><span>坡越陡，提速越快。碎雪阻力大，压实雪适中。岔路左侧的面条雪抓边稳，右侧冰面提速快、刹车慢。</span></p>
-        <p><b>避险</b><span>贴地刻滑的对手也能铲倒。遇到突然横切的单板要绕开或跳过，下铲会被带倒。小心前方急停的滑手，落地前松开方向。</span></p>
+        <p><b>避险</b><span>碰到两侧护网会弹回。避开岔路树岛和急停的滑手。贴地刻滑可以铲倒，突然横切的单板要绕开或跳过。</span></p>
       </div>
       <div id="actions">
         <button id="action" class="primary"></button>

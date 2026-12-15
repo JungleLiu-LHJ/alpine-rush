@@ -5,6 +5,7 @@ import { Route, GRADE, defaultRoute } from './route'
 export {GRADE} from './route'
 import { snowboard, twin, carveDepth, LOW_CARVE, styleData, styleMotion, speedAt, emptyTally, riderGroup, type Style, type Technique } from './disciplines'
 import {contactPatch} from './snow'
+import {AirSpin} from './tricks'
 // Position is in metres. s increases downhill, x is lateral distance from the run's centre.
 export const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x))
 export const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt)
@@ -23,8 +24,10 @@ export const RAMP_WIDTH = 4.1
 export const RAMP_HEIGHT = 1.45
 export const rampY = (t: number) => RAMP_HEIGHT * (.35 * t + .65 * t * t)
 export type Ramp = { x: number; s: number }
+export type Snowmobile = { x:number; s:number; speed:number }
 export type Behavior = 'cruise' | 'brake' | 'cut' | 'landing'
 export type Impact = {
+  boosted?: boolean
   flight?: {distance:number; landed:boolean}
   launch?: number; slam?: number
   technique?: Technique
@@ -45,6 +48,7 @@ export function impulse(speed:number,closing:number,down:number,offset:number,sw
 }
 export type Rider = {
   impact?: Impact
+  child?: boolean
   style: Style; cruise:number
   id: number; board: boolean; color: number; behavior: Behavior;
   x: number; s: number; vx: number; speed: number; base: number;
@@ -53,13 +57,15 @@ export type Rider = {
 }
 export type Feedback =
   | { type: 'hit'; title: string; points: number; combo: number; call:string; impact: Impact }
-  | { type: 'slide' | 'jump' | 'launch' | 'land' | 'crash' | 'warn' }
+  | { type: 'slide' | 'jump' | 'launch' | 'land' | 'crash' | 'warn' | 'fence' }
 export type Phase = 'ready' | 'running' | 'paused' | 'falling' | 'over'
 export type Controls = { steer: number; brake: boolean; tuck: boolean }
 export const neutral = (): Controls => ({ steer: 0, brake: false, tuck: false })
 // Leave time to reach the target while losing speed to snow resistance.
 export const SLIDE = .94
 export const RECOVER = .64
+export const BOOST_TIME = 4
+const BOOST_HITS = 5
 const G = 15
 const GENTLE_GRADE = .2 // Rise over run, about 11 degrees.
 const LOW_SPEED = 11.6
@@ -69,18 +75,22 @@ const gravityAlong = (grade:number) => 9.81*grade/Math.hypot(1,grade)
 const referencePull = gravityAlong(GRADE)
 const loseReasons = {
   head: '正面相撞', stop: '撞上急停的滑手', cut: '被横切的单板铲倒',
-  edge: '冲出雪道', carve: '压刃过猛，重心失衡', land: '落地时雪板横滑',
+  carve: '压刃过猛，重心失衡', land: '落地时雪板横滑',
   catch: '高速转弯卡刃', ice: '冰面转弯卡刃',
   carveHit: '被贴地刻滑的单板铲倒',
+  rescue: '被救援雪地摩托撞飞',
 }
 
 export class Run {
   readonly route: Route
+  readonly spin = new AirSpin()
+  boost = 0
+  private fenceCooldown = 0
   phase: Phase = 'ready'
   p = {
     s: 0, x: 0, speed: 0, vx: 0, edge: 0, yaw: 0, skid: 0, straight: 0,
     turnHold: 0, stopped: false, catchRisk: 0,
-    h: 0, vy: 0, flight: 0, ramp: false, slide: 0, recover: 0, landing: 0,
+    h: 0, vy: 0, flight: 0, ramp: false, slide: 0, queuedSlide: false, recover: 0, landing: 0,
     ground: 0, pitch: 0, roll: 0, loose: 0, ice: 0, cord: 0, flex: 0, onRamp: false, fall: 0, risk: 0,
   }
   elapsed = 0
@@ -93,8 +103,12 @@ export class Run {
   cause = ''
   riders: Rider[] = []
   ramps: Ramp[] = []
+  snowmobile?: Snowmobile
+  rescueImpact?: Impact
+  private nextPatrol = 400
   private uid = 0
   private nextRider: number
+  private nextChild = 250
   // Reserve one deep carver for the first wide stretch past the practice skier.
   private boardPool:Style[]=snowboard.filter(style=>style!=='贴地刻滑')
   private twinPool:Style[]=[]
@@ -168,7 +182,16 @@ export class Run {
       this.nextRamp += 66 + this.rng() * 44
     }
     while (this.nextRider < s + 150) {
-      this.cruiser(this.nextRider)
+      // Replace occasional cruising slots only. Leave room between learners
+      // and keep them on the opposite side from any nearby jump.
+      if(this.nextRider>=this.nextChild && this.rng()<.05){
+        const ramp=this.ramps.find(r=>Math.abs(r.s-this.nextRider)<40)
+        const side=ramp ? -Math.sign(ramp.x) : this.rng()<.5 ? -1 : 1
+        const child=this.spawn(side*(1.8+this.rng()*2.6),this.nextRider,true,
+          1.25+this.rng()*.45,.23,'cruise','新手推坡')
+        child.child=true
+        this.nextChild=this.nextRider+100
+      }else this.cruiser(this.nextRider)
       this.nextRider += 8 + this.rng() * 9 - Math.min(4, s / 300)
     }
     if (s + 88 > this.nextDanger) {
@@ -182,6 +205,50 @@ export class Run {
       if(r.s<=s-12 || r.s>=s+215 || r.fall>=2.5)this.riders.splice(i,1)
     }
     while(this.ramps.length && this.ramps[0].s<=s-19)this.ramps.shift()
+    // Roll by distance, independently of the rider pool and time spent stopped.
+    if(this.phase==='running' && s>this.nextPatrol){
+      const key=0x52657300+this.nextPatrol
+      this.nextPatrol+=100
+      if(!this.snowmobile && this.route.roll(key)<.05){
+        // Both lanes clear even the widest island and the narrowest piste.
+        const x=this.route.roll(key+1)<.5 ? -4 : 4
+        const start=s+96
+        const clear=(lane:number)=>!this.ramps.some(r=>r.s>s-5 && r.s<start+RAMP_LENGTH+2 &&
+          Math.abs(r.x-lane)<RAMP_WIDTH/2+.9)
+        const lane=clear(x)?x:clear(-x)?-x:0
+        if(lane){
+          this.snowmobile={x:lane,s:start,speed:22+this.route.roll(key+2)*5}
+          this.nextPatrol+=200
+        }
+      }
+    }
+  }
+
+  private moveSnowmobile(dt:number){
+    const vehicle=this.snowmobile
+    if(!vehicle)return
+    const p=this.p
+    if(this.rescueImpact)vehicle.speed*=Math.exp(-15*dt)
+    vehicle.s-=vehicle.speed*dt
+    const gap=vehicle.s-p.s
+    if(gap < -10)this.snowmobile=undefined
+    if(this.phase!=='running' || this.boost || Math.abs(gap)>1.9)return
+    // Rounded front and rear, with extra room for the skis during a slide.
+    const dx=p.x-vehicle.x
+    const end=Math.max(0,Math.abs(gap)-.95)
+    if((dx/(p.slide?1.32:.94))**2+(end/.95)**2>1)return
+    const floor=contactPatch(vehicle.x,vehicle.s,this.route).height
+    if(p.h-floor>1.96)return
+    // Deflect into the open part of the lane, away from fences and fork islands.
+    const fork=Math.max(this.route.island(p.s),this.route.island(p.s-6))>0
+    const side=Math.sign(vehicle.x)*(fork?1:-1)
+    const closing=p.speed+vehicle.speed
+    this.rescueImpact={
+      kind:'crash',x:center(p.s)+p.x,s:p.s,side,force:1.85,
+      vx:side*(fork?2.8:3.6),forward:-3.2,launch:4.7+.032*closing,
+    }
+    this.crash(loseReasons.rescue)
+    p.speed=p.vx=0
   }
 
   start() {
@@ -195,13 +262,18 @@ export class Run {
     const p=this.p
     if(this.phase!=='running'||this.hits||p.s>=42||p.stopped||p.slide||p.flight||p.recover)return false
     // Show the cue only when a tap now can still connect before the slide ends.
-    return this.riders.some(r=>r.behavior==='cruise'&&!r.fall&&Math.abs(p.x-r.x)<1 &&
+    return this.riders.some(r=>r.behavior==='cruise'&&!r.child&&!r.fall&&Math.abs(p.x-r.x)<1 &&
       r.s>p.s && r.s-p.s<(p.speed-r.speed)*.63+1.32)
   }
 
   slide() {
     const p = this.p
-    if (this.phase !== 'running' || p.stopped || p.flight || p.recover || p.slide) return
+    if (this.phase !== 'running' || p.stopped || p.slide) return
+    if(p.flight){
+      p.queuedSlide=true
+      return
+    }
+    if(p.recover)return
     p.straight = 0
     p.slide = SLIDE
     this.feedback({ type: 'slide' })
@@ -224,17 +296,23 @@ export class Run {
   }
 
   private crash(reason: string) {
-    if (this.phase !== 'running') return
+    if (this.phase !== 'running' || this.boost) return
     this.cause = reason
     this.phase = 'falling'
     this.p.fall = .001
     this.p.straight = 0
     this.p.slide = 0
+    this.p.queuedSlide = false
+    this.spin.reset()
     this.feedback({ type: 'crash' })
   }
 
   private glide(dt:number, tuck:boolean, braking:boolean, sideways:number, grade:number) {
     const p=this.p
+    if(this.boost){
+      p.speed=damp(p.speed,35,4.5,dt)
+      return
+    }
     const downhill=gravityAlong(grade)-referencePull
     if(p.slide){
       // A sweep scrubs speed even with the accelerator held on steep ice.
@@ -243,7 +321,8 @@ export class Run {
       p.speed-=Math.min(loss,1.25*p.speed)*dt
       return
     }
-    const limit=16.8+Math.min(7.2,p.s/135)
+    // Ease into the higher cruise speed across the practice section.
+    const limit=16.8+Math.min(7.2,p.s/135)+1.6*clamp((p.s-12)/42,0,1)
     const target=braking?Math.min(7.4,p.speed):limit+(tuck?5:3.8*p.straight)
     const rate=braking?1.9-p.ice*1.32:.48
     const edging=(2.15+.5*p.cord-.65*p.ice)*p.edge**2
@@ -256,6 +335,7 @@ export class Run {
   private accelerate(dt: number, input: Controls) {
     const p = this.p
     const steer = clamp(input.steer, -1, 1)
+    if(p.flight)this.spin.step(steer,dt,p.vy,p.h-p.ground,G)
     if(p.stopped){
       p.edge=damp(p.edge,0,7,dt)
       if(input.brake || Math.abs(steer)>.32)return
@@ -268,7 +348,7 @@ export class Run {
     const gentle = grade<=GENTLE_GRADE
     const canStop = gentle || p.speed<LOW_SPEED || p.turnHold>0
     // A firm tilt or drag can trigger a stop without reaching full lock.
-    const pressure = p.flight || p.slide ? 0 : clamp((steer*p.edge-.53)/(canStop ? .12 : .43),0,1)
+    const pressure = p.flight || p.slide || this.boost ? 0 : clamp((steer*p.edge-.53)/(canStop ? .12 : .43),0,1)
     // At speed, build the skid by distance so the skis turn before drifting too far.
     const turnRate = Math.max(1,p.speed/LOW_SPEED)*(braking?1.8:1)
     p.turnHold = pressure && canStop ? p.turnHold+pressure*dt*turnRate : 0
@@ -295,21 +375,43 @@ export class Run {
     if(!p.flight) p.vx-=p.roll*(9+8*p.loose)*dt
     const travel = Math.atan2(p.vx, p.speed)
     const facing = (travel + p.edge * .14)*(1-sideways)+p.edge*1.45*sideways
-    p.yaw = damp(p.yaw, p.flight ? p.edge * 1.16 : facing, p.flight ? 5 : 10, dt)
+    const drifting=p.flight && !this.spin.direction
+    p.yaw = damp(p.yaw, drifting ? p.edge * 1.16 : facing, drifting ? 5 : 10, dt)
     p.skid = Math.abs(p.yaw - travel)
     // A quick edge reversal loads the outside ski before the body can follow.
     const load = Math.abs(steer - p.vx / Math.max(1,lateral))
     const excess = Math.max(0, load - .88)
-    if (!p.flight) {
+    if (!p.flight && !this.boost) {
       const strain = gentle || p.turnHold ? 0 : excess * 2.55 * p.speed / 17 + p.loose*.46*Math.abs(p.edge)
       p.risk = clamp(p.risk + (strain - (braking ? 1.3 : .29)) * dt, 0, 1)
     }
     p.s += p.speed * dt
     p.x += p.vx * dt
-    if (Math.abs(p.x)>this.route.width(p.s))this.crash(loseReasons.edge)
-    else if(Math.abs(p.x)<this.route.island(p.s))this.crash('撞上岔路分隔带')
-    else if (p.catchRisk >= 1) this.crash(p.ice>.43 ? loseReasons.ice : loseReasons.catch)
+    const width=this.route.width(p.s), island=this.route.island(p.s)
+    if(Math.abs(p.x)>=width)this.rebound(width)
+    else if(Math.abs(p.x)<island){
+      if(this.boost){
+        const side=Math.sign(p.x)||Math.sign(p.vx)||1
+        p.x=side*(island+.18)
+        p.vx=side*Math.max(3,side*p.vx)
+      }else this.crash('撞上岔路分隔带')
+    }else if (p.catchRisk >= 1) this.crash(p.ice>.43 ? loseReasons.ice : loseReasons.catch)
     else if (p.risk >= 1) this.crash(loseReasons.carve)
+  }
+
+  private rebound(width:number){
+    const p=this.p, side=Math.sign(p.x)
+    p.x=side*width
+    p.vx=-side*clamp(Math.abs(p.vx)*.55,2.4,5)
+    p.edge=-side*.28
+    p.yaw=Math.atan2(p.vx,p.speed)
+    p.skid=p.turnHold=p.risk=p.catchRisk=p.straight=0
+    // A narrowing run can keep the skis against the same net for several steps.
+    if(!this.fenceCooldown){
+      if(!this.boost)p.speed*=.89
+      this.feedback({type:'fence'})
+    }
+    this.fenceCooldown=.5
   }
 
   private vertical(dt: number) {
@@ -344,12 +446,19 @@ export class Run {
       p.vy -= G * dt
       p.h += p.vy * dt
       if (p.h <= p.ground && p.vy < 0) {
-        if (p.flight > .28 && p.skid > .54) this.crash(loseReasons.land)
-        p.risk = clamp(p.risk + Math.max(0, p.skid - .26) * 1.45, 0, 1)
+        if(!this.spin.direction && !this.boost){
+          if (p.flight > .28 && p.skid > .54) this.crash(loseReasons.land)
+          p.risk = clamp(p.risk + Math.max(0, p.skid - .26) * 1.45, 0, 1)
+        }
+        this.spin.reset()
         p.flight = p.vy = 0
         p.ramp = false
         p.landing = .26
         if (!p.fall) this.feedback({ type: 'land' })
+        if(p.queuedSlide){
+          p.queuedSlide=false
+          this.slide()
+        }
       }
     }
     if (!p.flight) p.h = p.ground
@@ -410,7 +519,7 @@ export class Run {
 
   private collide(r: Rider) {
     const p = this.p
-    if (r.fall || this.phase !== 'running') return
+    if (r.child || r.fall || this.phase !== 'running') return
     let dx=p.x-r.x, ds=p.s-r.s
     if(Math.abs(ds)>3.3)return
     const carve=r.style==='贴地刻滑'?carveDepth(r.phase):0
@@ -430,8 +539,9 @@ export class Run {
     dx=Math.abs(dx)
     const cut = r.behavior === 'cut' && r.alert > .35
     const sweeping = p.slide > 0
-    const radiusX = (sweeping ? 1.32 : p.flight ? 1.03 : .72) + (cut ? .45 : 0)
-    const radiusZ = sweeping ? 1.58 : 1.14
+    const wide=sweeping || this.spin.direction || this.boost
+    const radiusX = (wide ? 1.32 : p.flight ? 1.03 : .72) + (cut ? .45 : 0)
+    const radiusZ = sweeping || this.boost ? 1.58 : 1.14
     if ((dx / radiusX) ** 2 + (ds / radiusZ) ** 2 > 1) return
     const technique=styleMotion(r)
     const feet=contactPatch(r.x,r.s,this.route).height+technique.lift
@@ -441,15 +551,28 @@ export class Run {
     const stomp = airHit && p.vy < 0 && clearance > 1.05
     r.fall = .001
     r.spin = Math.sign(r.x - p.x) || r.spin
-    const fatal = sweeping ? cut : low || !airHit
+    const fatal = !this.boost && (sweeping ? cut : low || !airHit)
+    const combo=this.since<=CHAIN_TIME+1e-8 ? this.combo+1 : 1
+    // Only a successful takedown can start a rush. Its first impact already gets the lift.
+    const trigger=!fatal && !this.boost && combo%BOOST_HITS===0
+    if(trigger){
+      this.boost=BOOST_TIME
+      p.stopped=false
+      p.turnHold=p.risk=p.catchRisk=0
+      p.speed=Math.max(24,p.speed+4)
+      this.peak=Math.max(this.peak,p.speed)
+    }
+    const boosted=this.boost>0
     // Resolve the push along the approach vector. A glancing blow transfers less forward momentum.
     const closing = Math.hypot(p.speed-r.speed, p.vx-r.vx, p.vy)
-    const {force,launch,slam}=impulse(p.speed,closing,Math.max(0,-p.vy),dx/radiusX,sweeping&&!fatal,stomp)
-    const forward = r.speed + (p.speed-r.speed)*(fatal ? .26 : stomp ? .64 : .79)
+    const {force,launch,slam}=boosted
+      ? {force:2,launch:6.8,slam:0}
+      : impulse(p.speed,closing,Math.max(0,-p.vy),dx/radiusX,sweeping&&!fatal,stomp)
+    const forward = boosted ? p.speed+7 : r.speed + (p.speed-r.speed)*(fatal ? .26 : stomp ? .64 : .79)
     r.impact = {
-      kind: fatal ? 'crash' : stomp ? 'stomp' : airHit ? 'body' : 'sweep',
+      kind: fatal ? 'crash' : boosted ? 'body' : stomp ? 'stomp' : airHit ? 'body' : 'sweep',
       x: center(r.s)+r.x, s:r.s, side:r.spin, force, forward,
-      technique, style:r.style, board:r.board, launch, slam,
+      technique, style:r.style, board:r.board, launch, slam, boosted,
       vx: r.vx*.24+p.vx*.3+r.spin*(.78+1.44*force+.65*slam)+bearing(r.s)*forward,
     }
     r.speed = forward
@@ -457,18 +580,23 @@ export class Run {
       this.crash(low ? loseReasons.carveHit : cut ? loseReasons.cut : r.behavior === 'brake' ? loseReasons.stop : loseReasons.head)
       return
     }
-    const title = stomp ? (p.ramp ? '飞台踩踏' : '凌空踩踏') : airHit ? '飞身撞击' : '贴地横铲'
-    const base = stomp ? (p.ramp ? 500 : 300) : airHit ? 200 : 100
-    this.combo = this.since <= CHAIN_TIME+1e-8 ? this.combo + 1 : 1
+    const trick=airHit && this.spin.direction!==0
+    const title = trick ? (stomp ? '转体踩踏' : '转体撞击') : boosted ? '无敌冲撞'
+      : stomp ? (p.ramp ? '飞台踩踏' : '凌空踩踏') : airHit ? '飞身撞击' : '贴地横铲'
+    const base = (stomp ? (p.ramp ? 500 : 300) : airHit ? 200 : 100)+(trick?100:0)
+    this.combo = combo
     const points = base * Math.min(5,this.combo)
     this.score += points
     this.since = 0
     this.hits++
     this.hitsByGroup[riderGroup[r.style]]++
-    p.speed -= Math.min(p.speed*.35,force * (stomp ? .46 : 1.1))
-    p.vx -= force * r.spin * .56
+    if(!boosted){
+      p.speed -= Math.min(p.speed*.35,force * (stomp ? .46 : 1.1))
+      p.vx -= force * r.spin * .56
+    }
     if (stomp) p.vy = 2.25
-    this.feedback({ type: 'hit', title, points, combo: this.combo, call:callout(this.hits,this.combo), impact:r.impact })
+    const call=boosted && !trigger && combo>=BOOST_HITS ? '' : callout(this.hits,combo)
+    this.feedback({ type: 'hit', title, points, combo, call, impact:r.impact })
   }
 
   // Fixed small timesteps keep fast crossings and jump windows independent of frame rate.
@@ -479,14 +607,17 @@ export class Run {
       p.speed *= Math.exp(-4.1 * dt)
       p.s += p.speed * dt
       p.vx *= Math.exp(-5 * dt)
-      p.h = Math.max(0, p.h - 7 * dt)
+      if(!this.rescueImpact)p.h = Math.max(0, p.h - 7 * dt)
+      this.moveSnowmobile(dt)
       for (const r of this.riders) this.moveRider(r, dt)
-      if (p.fall > 1.16) this.phase = 'over'
+      if (p.fall > (this.rescueImpact?2.15:1.16)) this.phase = 'over'
       return
     }
     if (this.phase !== 'running') return
     this.elapsed += dt
     this.since += wallStep
+    this.boost=this.boost<=wallStep+1e-8 ? 0 : this.boost-wallStep
+    this.fenceCooldown=Math.max(0,this.fenceCooldown-dt)
     if (p.slide > 0) {
       p.slide = Math.max(0, p.slide - dt)
       if (!p.slide) p.recover = RECOVER
@@ -495,6 +626,7 @@ export class Run {
     p.landing = Math.max(0, p.landing - dt)
     this.accelerate(dt, input)
     this.vertical(dt)
+    this.moveSnowmobile(dt)
     for (const r of this.riders) {
       this.moveRider(r, dt)
       this.collide(r)

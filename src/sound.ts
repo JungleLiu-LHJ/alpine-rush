@@ -10,6 +10,7 @@ export class SnowSound {
   private buffer?:AudioBuffer
   private wind?:GainNode
   private filter?:BiquadFilterNode
+  private engine?:{source:AudioBufferSourceNode;gain:GainNode}
   private voices=new Map<string,Promise<AudioBuffer|undefined>>()
   private voice?:AudioBufferSourceNode
   private sequence=0
@@ -63,7 +64,33 @@ export class SnowSound {
     const p=run.p
     const amount=this.on && run.phase==='running'?p.speed/23:0
     this.wind.gain.setTargetAtTime(amount*(p.flight?.076:.17+Math.abs(p.edge)*.073+p.loose*.088),t,.08)
-    this.filter.frequency.setTargetAtTime(460+(p.flight?0:1130*Math.abs(p.edge)+740*p.loose),t,.09)
+    const spray=p.slide?Math.max(0,Math.min(1,(p.speed-15)/5)):0
+    this.filter.frequency.setTargetAtTime(460+(run.boost?740:0)+(p.flight?0:1130*Math.abs(p.edge)+740*p.loose+spray*1480),t,.09)
+    const vehicle=run.snowmobile
+    if(this.on && vehicle && run.phase==='running' && this.buffer){
+      // Short, filtered bursts of the existing snow noise make a rough engine rumble.
+      if(!this.engine){
+        const source=this.context.createBufferSource(),gain=this.context.createGain()
+        const filter=this.context.createBiquadFilter()
+        source.buffer=this.buffer
+        source.loop=true
+        source.loopEnd=.029
+        filter.type='lowpass'
+        filter.frequency.value=510
+        gain.gain.value=0
+        source.connect(filter).connect(gain).connect(this.context.destination)
+        source.start()
+        this.engine={source,gain}
+      }
+      const gap=vehicle.s-p.s
+      const distance=Math.hypot(gap,vehicle.x-p.x)
+      this.engine.gain.gain.setTargetAtTime(.72/(1+(distance/19)**2),t,.05)
+      this.engine.source.playbackRate.setTargetAtTime(vehicle.speed/24*(gap>0?1.16:.87),t,.04)
+    }else if(this.engine){
+      this.engine.gain.gain.setTargetAtTime(0,t,.018)
+      this.engine.source.stop(t+.1)
+      this.engine=undefined
+    }
   }
   event(event:Feedback){
     const {type}=event
@@ -91,7 +118,7 @@ export class SnowSound {
     const src=c.createBufferSource()
     src.buffer=this.buffer
     const gain=c.createGain(),filter=c.createBiquadFilter()
-    const hard=type==='land'
+    const hard=type==='land'||type==='fence'
     const t=c.currentTime, duration=type==='slide'?.56:.33
     filter.type='lowpass'
     filter.frequency.value=hard?910:2600
