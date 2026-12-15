@@ -2,9 +2,9 @@
 
 **[⛷ Play in your browser](https://alpine-rush-exr.pages.dev/)** · [简体中文](README.md) | English
 
-We made Alpine Rush to make up for the one thing you can’t do on a real ski slope — slide-tackle the skier who just cut you off. Press ↓ to sweep them off their feet, then hit a ramp and land on the next rider to keep your combo going.
+We made Alpine Rush to make up for the one thing you can’t do on a real ski slope — slide-tackle the skier ahead of you. Press ↓ to sweep them off their feet, then hit a ramp and land on the next rider to keep your combo going.
 
-Play on desktop or mobile in a browser with WebGL 2. Your best score, longest run and mute preference stay in that browser.
+Play on desktop or mobile in a browser with WebGL 2. Choose English, Chinese or Japanese before a run or while paused. Your language, best score, longest run and mute preference stay in that browser.
 
 ![A downhill run past the lodge, with a skier in red ahead and a blue ramp on the right](docs/media/downhill.jpg)
 
@@ -33,7 +33,7 @@ For tilt steering, hold the phone steady when starting and allow motion access i
 
 Straightening your skis brings you to full acceleration in about 1.8 seconds. Steeper slopes build speed faster. Ice is fastest, followed by corduroy, packed snow and churned-up snow.
 
-A tight turn at low speed can bring you to a stop. Release the brake and center your steering to get going again. At high speed you can catch an edge, especially on ice. Ease out of the turn when the orange warning appears. Sliding costs speed even while accelerating, and hitting a rider slows you further.
+On gentle slopes (about 11° or less), hold a tight turn to skid sideways to a stop. This also works at low speed on steeper slopes. Release the brake and center your steering to get going again. Fast turns on steeper slopes can catch an edge, especially on ice. Ease out of the turn when the orange warning appears. Sliding costs speed even while accelerating, and hitting a rider slows you further.
 
 Each run shuffles the other riders’ positions, speeds, moves and outfits. The first practice target and ramp stay in place.
 
@@ -46,9 +46,9 @@ Each run shuffles the other riders’ positions, speeds, moves and outfits. The 
 | Land on a rider | 300 |
 | Land on a rider off a ramp | 500 |
 
-Chain hits within five seconds to build a multiplier up to 5×. Riders who fall on their own earn you no points. Your browser handles English voice callouts through speech synthesis. Web Audio generates the skiing and impact sounds.
+Chain hits within five seconds to build a multiplier up to 5×. Riders who fall on their own earn you no points. Your browser synthesizes voice callouts in Japanese for the Japanese interface and in English otherwise. Web Audio generates the skiing and impact sounds.
 
-Watch for snowboarders carving with a glove on the snow. Even a slide can catch you anywhere between that glove and the board. Go wide, jump over them or wait until they stand up to change edges. Watch for sudden stops and riders cutting across your path. Hitting the divider, leaving the course or landing sideways can also end your run.
+When a snowboarder carves low, a slide can knock them down anywhere from their board to the glove touching the snow. A direct collision still ends your run. If a snowboarder suddenly cuts across your path, dodge or jump over them. A slide won’t protect you from a cut-in. Watch for sudden stops ahead. Hitting the divider, leaving the course or landing sideways can also end your run.
 
 ## Run locally
 

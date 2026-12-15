@@ -1,3 +1,4 @@
+import {t} from './i18n'
 // Project gravity onto the screen's horizontal axis, even after rotation.
 export function roll(beta:number,gamma:number,angle:number) {
   const k=Math.PI/180
@@ -33,9 +34,9 @@ export class Tilt {
     screen.orientation?.addEventListener('change',this.reset)
     document.addEventListener('visibilitychange',this.reset)
   }
-  private refresh(){
+  refresh(){
     this.button.setAttribute('aria-pressed',String(this.selected))
-    this.button.title=this.selected?'关闭重力转向':'开启重力转向'
+    this.button.title=t(this.selected?'关闭重力转向':'开启重力转向')
     this.button.setAttribute('aria-label',this.button.title)
   }
   private reset=()=>{

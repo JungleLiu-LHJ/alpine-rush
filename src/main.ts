@@ -1,3 +1,4 @@
+import {locale,setLocale,t} from './i18n'
 import {Announcer,CHAIN_TIME} from './announcer'
 import {Tilt} from './tilt'
 import {colors, names, shapes} from './route'
@@ -36,7 +37,7 @@ for(let i=0;i<=40;i++){
 }
 let messageTimer=0
 const tilt=new Tilt(el('tilt'),message=>{
-  label('message',message)
+  label('message',t(message))
   show('message',true)
   clearTimeout(messageTimer)
   messageTimer=window.setTimeout(()=>show('message',false),1800)
@@ -56,8 +57,44 @@ try{
   sound.on=localStorage.getItem('rush-sound')!=='0'
 }catch{/* Private browsing may block local storage. */}
 
-const refreshAudio=()=>setIcon('audio',sound.on?'sound-on':'sound-off',sound.on?'关闭音效':'打开音效')
-refreshAudio()
+const refreshAudio=()=>setIcon('audio',sound.on?'sound-on':'sound-off',sound.on?t('关闭音效'):t('打开音效'))
+// Keep references to the original text nodes so replacing copy preserves icons and controls.
+const language=el('language') as HTMLSelectElement
+const copy=new Map<Node,string>()
+for(const root of document.querySelectorAll('title, #world, #hud, #veil, #loader')){
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+  while(walker.nextNode()){
+    const node=walker.currentNode
+    if(node.parentElement?.closest('select'))continue
+    if(/\p{Script=Han}/u.test(node.nodeValue!))copy.set(node,node.nodeValue!)
+  }
+  for(const element of [root,...root.querySelectorAll('[title],[aria-label]')]){
+    for(const name of ['title','aria-label']){
+      const attr=element.getAttributeNode(name)
+      if(attr)copy.set(attr,attr.value)
+    }
+  }
+}
+function refreshLanguage(){
+  document.documentElement.lang=locale
+  language.value=locale
+  for(const [node,source] of copy)node.nodeValue=t(source)
+  el('pause').title=t('暂停')+' (Esc)'
+  refreshAudio()
+  refreshScreen()
+  tilt.refresh()
+  if(dialog)renderPanel()
+}
+try{setLocale(localStorage.getItem('rush-language')??'')}catch{}
+refreshLanguage()
+language.onchange=()=>{
+  setLocale(language.value)
+  try{localStorage.setItem('rush-language',locale)}catch{}
+  show('message',false)
+  el('pop').classList.remove('show')
+  refreshLanguage()
+  language.blur()
+}
 function resetInput(){
   keys.clear()
   pointers.clear()
@@ -89,15 +126,15 @@ function handle(e:Feedback){
   if(e.type==='land'||e.type==='crash')view.powder.burst(run)
   if(e.type==='hit'){
     show('message',false)
-    if(sound.on)announcer.play(e.call)
-    label('call',e.call.toUpperCase())
+    if(sound.on)announcer.play(t(e.call),locale==='ja'?'ja-JP':'en-US')
+    label('call',t(e.call).toUpperCase())
     show('call',!!e.call)
     view.strike(e.impact)
     slowMotion=.31+.08*e.impact.force
     const pop=el('pop')
     pop.querySelector('b')!.textContent='+'+e.points
-    pop.querySelector('span')!.textContent=e.title+(e.combo>1?' ×'+Math.min(e.combo,5):'')
-    pop.querySelector('small')!.textContent=(e.impact.board?'单板':'双板')+' · '+e.impact.style!.replace('双板','')
+    pop.querySelector('span')!.textContent=t(e.title)+(e.combo>1?' ×'+Math.min(e.combo,5):'')
+    pop.querySelector('small')!.textContent=t(e.impact.board?'单板':'双板')+' · '+t(e.impact.style!.replace('双板',''))
     pop.classList.remove('show')
     void pop.offsetWidth
     pop.classList.add('show')
@@ -106,6 +143,9 @@ function handle(e:Feedback){
 function sync(){
   document.body.dataset.phase=run.phase
   const live=run.phase==='running'
+  const host=dialog?el('panelLanguage'):document.querySelector('nav')!
+  if(language.parentElement!==host)host.prepend(language)
+  language.hidden=!dialog&&run.phase!=='ready'
   show('intro',run.phase==='ready'&&!dialog)
   show('pause',live)
   show('surface',live)
@@ -138,27 +178,31 @@ async function start(retry=false){
 }
 function openPanel(mode:'help'|'pause'|'over'){
   if(starting||dialog||run.phase==='falling')return
-  const guide=mode==='help', end=mode==='over'
+  const end=mode==='over'
   dialog=mode
   returnTo=run.phase
   if(run.phase==='running')run.phase='paused'
   if(end)save()
-  label('tag',guide?'HOW TO PLAY':end?'RUN COMPLETE':'PAUSED')
-  label('heading',guide?'滑行指南':end?'滑行结束':'已暂停')
-  label('reason',end?run.cause:'')
+  sync()
+  renderPanel()
+  el('action').focus({preventScroll:true})
+}
+function renderPanel(){
+  const guide=dialog==='help', end=dialog==='over'
+  label('tag',locale!=='zh-CN'?'ALPINE RUSH':guide?'HOW TO PLAY':end?'RUN COMPLETE':'PAUSED')
+  label('heading',guide?t('滑行指南'):end?t('滑行结束'):t('已暂停'))
+  label('reason',end?t(run.cause):'')
   label('points',run.score)
   label('length',Math.floor(run.p.s)+' m')
   label('hits',run.hits)
-  label('record','个人最佳  '+best+' 分  ·  '+bestDistance+' m')
-  label('action',guide?'知道了':end?'再滑一次':'继续滑行')
+  label('record',t('个人最佳')+'  '+best+' '+t('分')+'  ·  '+bestDistance+' m')
+  label('action',guide?t('知道了'):end?t('再滑一次'):t('继续滑行'))
   show('result',!guide)
   show('guide',guide)
   show('record',!guide)
   show('reason',end)
-  show('retry',mode==='pause')
+  show('retry',dialog==='pause')
   show('close',!end)
-  sync()
-  el('action').focus({preventScroll:true})
 }
 function closePanel(){
   if(dialog==='over'){start(true);return}
@@ -188,10 +232,11 @@ el('screen').onclick=async ()=>{
     else await document.documentElement.requestFullscreen()
   }catch{show('screen',false)}
 }
-document.addEventListener('fullscreenchange',()=>{
+function refreshScreen(){
   const full=!!document.fullscreenElement
-  setIcon('screen',full?'shrink':'expand',full?'退出全屏':'全屏')
-})
+  setIcon('screen',full?'shrink':'expand',full?t('退出全屏'):t('全屏'))
+}
+document.addEventListener('fullscreenchange',refreshScreen)
 
 const canvas=el('world')
 canvas.onpointerdown=e=>{
@@ -233,6 +278,7 @@ for(const id of ['left','right','jump','slide']){
   }
 }
 window.addEventListener('keydown',e=>{
+  if(e.target instanceof HTMLSelectElement)return
   if(e.metaKey||e.altKey||e.ctrlKey||!view)return
   if(!['ArrowLeft','ArrowRight','KeyA','KeyD','ArrowUp','KeyW','KeyS','Space','ArrowDown','Enter','Escape','KeyP'].includes(e.code))return
   if((e.code==='Enter'||e.code==='Space') && document.activeElement instanceof HTMLButtonElement &&
@@ -273,17 +319,17 @@ function hud(){
   const chain=run.phase==='running'&&run.hits>0&&run.since<CHAIN_TIME
   show('chain',chain)
   if(chain){
-    label('streak',run.combo+' 连击')
+    label('streak',run.combo+' '+t('连击'))
     el('timebar').style.transform='scaleX('+(1-run.since/CHAIN_TIME)+')'
   }
   const route=run.route
   const area=route.difficulty(p.s)
-  const ground=p.ice>.43?'冰面':p.cord>.4?'面条雪':p.loose>.34?'碎雪':'压实雪'
+  const ground=p.ice>.43?t('冰面'):p.cord>.4?t('面条雪'):p.loose>.34?t('碎雪'):t('压实雪')
   const marker=el('surface')
   const mode=area+ground
   if(marker.dataset.mode!==mode){
     marker.dataset.mode=mode
-    marker.firstElementChild!.textContent=shapes[area]+' '+names[area]
+    marker.firstElementChild!.textContent=shapes[area]+' '+t(names[area])
     marker.children[1].textContent=ground
     marker.firstElementChild!.setAttribute('style','background:'+colors[area])
   }
@@ -303,17 +349,17 @@ function hud(){
   else if(p.turnHold>.9)warn='转弯过大，正在刹停'
   else if(fork)warn='前方岔路   ↖  左走面条雪  ·  右走冰面  ↗'
   else if(Math.abs(p.x)>edge-2.55 && p.vx*p.x>=0)warn='接近护网，向内转弯'
-  else if(danger?.style==='贴地刻滑')warn='贴地刻滑！跳过或绕开'
+  else if(danger?.style==='贴地刻滑')warn='贴地刻滑！可下铲或跳过'
   else if(danger)warn=danger.behavior==='cut'?'小心横切！跳过或绕开':'前方急停！'
   const cue=!warn && run.slideCue()
   if(cue)warn='现在下铲！'
   const pace=!warn && run.phase==='running' && (p.straight>.12 || !!p.slide)
   show('boost',pace)
   if(pace){
-    label('pace',p.slide?'下铲减速':'直板加速')
+    label('pace',p.slide?t('下铲减速'):t('直板加速'))
     el('boost').classList.toggle('slowing',!!p.slide)
   }
-  label('warning',warn)
+  label('warning',t(warn))
   el('warning').classList.toggle('cue',cue)
   el('warning').classList.toggle('danger',!p.stopped&&!!(danger||risk>.34||landing||fork||Math.abs(p.x)>edge-2.55))
   show('warning',!!warn&&run.phase==='running')
@@ -367,5 +413,5 @@ async function init(){
 }
 init().catch(err=>{
   console.error(err)
-  el('loader').querySelector('span')!.textContent='雪道加载失败，请检查网络和浏览器的 WebGL 2 支持后刷新'
+  el('loader').querySelector('span')!.textContent=t('雪道加载失败，请检查网络和浏览器的 WebGL 2 支持后刷新')
 })

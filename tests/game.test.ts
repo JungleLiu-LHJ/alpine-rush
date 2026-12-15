@@ -132,7 +132,48 @@ test('a hard low-speed turn stops across the slope and re-centering starts from 
     assert.ok(p.s>at[0]+1 && p.straight>0)
   }
 })
-test('at speed sustained edge pressure catches sooner on ice, easing off the warning recovers',()=>{
+test('a fast turn on gentle snow skids to a stop, even on ice or as the slope steepens',()=>{
+  // The partial turns start just before the slope steepens at 62 m.
+  for(const [s,steer] of [[0,-1],[0,1],[49,-.8],[49,.8]])for(const ice of [0,1]){
+    const g=new Run(11)
+    g.start()
+    Object.assign(g.p,{s,speed:20})
+    g.route.surface=()=>({ice,cord:0,rough:1-ice})
+    g.ramps=[]
+    const input={...neutral(),steer,tuck:true}
+    let skidding=false
+    for(let i=0;i<240&&!g.p.stopped;i++){
+      g.riders=[]
+      g.step(dt,input)
+      assert.equal(g.phase,'running',g.cause)
+      assert.equal(g.p.catchRisk,0)
+      if(g.p.yaw*Math.sign(steer)>1 && g.p.speed>0 && g.p.speed<15)skidding=true
+    }
+    assert.ok(skidding)
+    assert.equal(g.p.stopped,true)
+    assert.ok(g.p.yaw*Math.sign(steer)>1.25)
+    assert.equal(g.p.speed,0)
+    assert.equal(g.p.vx,0)
+    g.step(dt,{...neutral(),brake:true})
+    assert.equal(g.p.stopped,true)
+    g.step(dt,neutral())
+    assert.ok(!g.p.stopped && g.p.speed>0)
+  }
+})
+test('a brief fast turn on gentle snow can be released without stopping',()=>{
+  const g=new Run(11)
+  g.start()
+  g.p.speed=20
+  for(let i=0;i<150;i++){
+    g.riders=[]
+    g.step(dt,{...neutral(),steer:i<55?-1:0})
+  }
+  assert.equal(g.phase,'running')
+  assert.ok(g.p.x<-2 && g.p.speed>12)
+  assert.equal(g.p.turnHold,0)
+  assert.equal(g.p.catchRisk,0)
+})
+test('on steeper terrain sustained edge pressure catches sooner on ice, easing off the warning recovers',()=>{
   function turn(s:number,release=false){
     const g=new Run(11)
     g.start()
@@ -146,7 +187,7 @@ test('at speed sustained edge pressure catches sooner on ice, easing off the war
     assert.ok(warnedAt>0 && g.elapsed-warnedAt>.25)
     return g
   }
-  const snow=turn(0),ice=turn(97),safe=turn(97,true)
+  const snow=turn(70),ice=turn(97),safe=turn(97,true)
   assert.equal(snow.cause,'高速转弯卡刃')
   assert.equal(ice.cause,'冰面转弯卡刃')
   assert.ok(ice.elapsed<snow.elapsed)
@@ -196,7 +237,18 @@ test('late cut-ins and sudden stops give a warning and can end the run',()=>{
   }
   assert.deepEqual(reasons,new Set(['被横切的单板铲倒','撞上急停的滑手']))
 })
-test('deep carves warn in advance, sweep the inside line and allow an outside pass or a jump',()=>{
+test('sliding into a rider cutting across the slope still ends the run',()=>{
+  const g=new Run(11)
+  g.start()
+  const rider=g.riders[0]
+  Object.assign(rider,{behavior:'cut',board:true,style:'正常滑行',s:.5,base:2,aim:0,alert:1.8})
+  g.riders=[rider]
+  g.slide()
+  g.step(dt,neutral())
+  assert.equal(g.cause,'被横切的单板铲倒')
+  assert.equal(g.score,0)
+})
+test('deep carves warn in advance and allow a slide, an outside pass or a jump',()=>{
   function setup(phase:number,x=0,gap=.04){
     const g=new Run(36)
     const rider=g.riders.find(r=>r.style==='贴地刻滑')!
@@ -217,14 +269,23 @@ test('deep carves warn in advance, sweep the inside line and allow an outside pa
   for(const side of [-1,1]){
     const apex=-side*Math.PI/2
     const inside=setup(apex,side*1.5),outside=setup(apex,-side*1.5)
-    const sweep=setup(apex)
-    sweep.slide()
-    for(const g of [inside,outside,sweep])g.step(dt,neutral())
-    for(const g of [inside,sweep]){
-      assert.equal(g.cause,'被贴地刻滑的单板铲倒')
-      assert.equal(g.score,0)
-    }
+    inside.step(dt,neutral())
+    outside.step(dt,neutral())
+    assert.equal(inside.cause,'被贴地刻滑的单板铲倒')
+    assert.equal(inside.score,0)
     assert.equal(outside.phase,'running')
+    // A slide can connect with the board or the outstretched glove on either edge.
+    for(const x of [0,side*1.5]){
+      const sweep=setup(apex,x)
+      sweep.slide()
+      for(let i=0;i<12;i++)sweep.step(dt,neutral())
+      assert.equal(sweep.phase,'running')
+      assert.equal(sweep.p.fall,0)
+      assert.equal(sweep.riders[0].impact?.kind,'sweep')
+      assert.ok(sweep.riders[0].fall>0)
+      assert.equal(sweep.score,100)
+      assert.equal(sweep.hits,1)
+    }
     const jump=setup(apex-.5*1.36,0,5)
     jump.jump()
     for(let i=0;i<126;i++)jump.step(dt,neutral())

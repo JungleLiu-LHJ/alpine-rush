@@ -60,6 +60,8 @@ export const neutral = (): Controls => ({ steer: 0, brake: false, tuck: false })
 export const SLIDE = .94
 export const RECOVER = .64
 const G = 15
+const GENTLE_GRADE = .2 // Rise over run, about 11 degrees.
+const LOW_SPEED = 11.6
 // The cruise speeds already include the reference descent. Apply the change
 // in the downhill component of gravity relative to that grade, in m/s².
 const gravityAlong = (grade:number) => 9.81*grade/Math.hypot(1,grade)
@@ -229,9 +231,9 @@ export class Run {
     this.feedback({ type: 'crash' })
   }
 
-  private glide(dt:number, tuck:boolean, braking:boolean, sideways:number) {
+  private glide(dt:number, tuck:boolean, braking:boolean, sideways:number, grade:number) {
     const p=this.p
-    const downhill=gravityAlong(-this.route.slope(p.s))-referencePull
+    const downhill=gravityAlong(grade)-referencePull
     if(p.slide){
       // A sweep scrubs speed even with the accelerator held on steep ice.
       const resistance=2.25+.09*p.speed+2.5*p.loose+.38*p.cord-.95*p.ice
@@ -258,17 +260,23 @@ export class Run {
       p.stopped=false
     }
     const braking = input.brake && !p.flight
-    // A sustained edge swings slow skis across the slope. A tap or a reversal
-    // should still carve normally. At speed, the same input loads the edge.
-    const pressure = p.flight || p.slide ? 0 : clamp((steer*p.edge-.53)/.43,0,1)
-    p.turnHold = pressure && p.speed<11.6 ? p.turnHold+pressure*dt*(braking?1.8:1) : 0
+    const grade = -this.route.slope(p.s)
+    // Finish a turn across the slope even if the grade changes mid-turn.
+    // Releasing or reversing the edge cancels it.
+    const gentle = grade<=GENTLE_GRADE
+    const canStop = gentle || p.speed<LOW_SPEED || p.turnHold>0
+    // A firm tilt or drag can trigger a stop without reaching full lock.
+    const pressure = p.flight || p.slide ? 0 : clamp((steer*p.edge-.53)/(canStop ? .12 : .43),0,1)
+    // At speed, build the skid by distance so the skis turn before drifting too far.
+    const turnRate = Math.max(1,p.speed/LOW_SPEED)*(braking?1.8:1)
+    p.turnHold = pressure && canStop ? p.turnHold+pressure*dt*turnRate : 0
     const sideways = clamp((p.turnHold-.9)*2,0,1)
-    const stress = pressure*clamp((p.speed-12+2*p.ice)/6,0,1.35)*(1.5+.95*p.ice)
+    const stress = canStop ? 0 : pressure*clamp((p.speed-12+2*p.ice)/6,0,1.35)*(1.5+.95*p.ice)
     p.catchRisk = clamp(p.catchRisk+dt*(stress && !braking?Math.min(2.25,stress):-1.8),0,1)
     // Wait for the skis to track straight, including the drift after a turn on ice.
     const aligned = Math.abs(steer)<.08 && Math.abs(p.edge)<.12 && Math.abs(p.vx)<.9 && Math.abs(p.yaw)<.2
     p.straight = aligned && !braking && !p.flight && !p.slide ? Math.min(1,p.straight+dt/1.8) : 0
-    this.glide(dt,input.tuck,braking,sideways)
+    this.glide(dt,input.tuck,braking,sideways,grade)
     if(!p.speed && sideways){
       p.stopped=true
       p.vx=p.risk=p.catchRisk=p.turnHold=p.skid=0
@@ -291,7 +299,8 @@ export class Run {
     const load = Math.abs(steer - p.vx / Math.max(1,lateral))
     const excess = Math.max(0, load - .88)
     if (!p.flight) {
-      p.risk = clamp(p.risk + (excess * 2.55 * p.speed / 17 + p.loose*.46*Math.abs(p.edge) - (braking ? 1.3 : .29)) * dt, 0, 1)
+      const strain = gentle || p.turnHold ? 0 : excess * 2.55 * p.speed / 17 + p.loose*.46*Math.abs(p.edge)
+      p.risk = clamp(p.risk + (strain - (braking ? 1.3 : .29)) * dt, 0, 1)
     }
     p.s += p.speed * dt
     p.x += p.vx * dt
@@ -430,7 +439,7 @@ export class Run {
     const stomp = airHit && p.vy < 0 && clearance > 1.05
     r.fall = .001
     r.spin = Math.sign(r.x - p.x) || r.spin
-    const fatal = low || ((!sweeping || cut) && !airHit)
+    const fatal = sweeping ? cut : low || !airHit
     // Resolve the push along the approach vector. A glancing blow transfers less forward momentum.
     const closing = Math.hypot(p.speed-r.speed, p.vx-r.vx, p.vy)
     const {force,launch,slam}=impulse(p.speed,closing,Math.max(0,-p.vy),dx/radiusX,sweeping&&!fatal,stomp)

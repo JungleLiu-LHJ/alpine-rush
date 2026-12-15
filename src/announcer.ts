@@ -13,13 +13,13 @@ export class Announcer {
     if(this.spoken)this.synth?.cancel()
     this.spoken=false
   }
-  play(title:string){
+  play(title:string,lang='en-US'){
     if(!title)return
     this.stop()
     if(!this.synth||!window.SpeechSynthesisUtterance)return
-    const voices=this.synth.getVoices().filter(v=>v.localService && /^en[-_]/i.test(v.lang))
+    const voices=this.synth.getVoices().filter(v=>v.localService && v.lang.startsWith(lang.slice(0,2)))
     const line=new SpeechSynthesisUtterance(title+'!')
-    line.lang='en-US'
+    line.lang=lang
     line.voice=voices.find(v=>/^(Alex|Daniel|Reed|Evan|Aaron|Rocko|Microsoft David)/.test(v.name))??voices[0]??null
     line.pitch=.68
     line.rate=.89
