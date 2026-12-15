@@ -16,6 +16,22 @@ async function open(width,height,phone=false,offline=false){
   page.setDefaultTimeout(12000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,'speechSynthesis',{value:undefined})
+    window.voiceBuffers=new Set()
+    window.playedVoices=0
+    const decode=AudioContext.prototype.decodeAudioData
+    AudioContext.prototype.decodeAudioData=async function(bytes){
+      const buffer=await decode.call(this,bytes)
+      if(buffer.duration>.5 && buffer.getChannelData(0).some(v=>v>.1))window.voiceBuffers.add(buffer)
+      return buffer
+    }
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(window.voiceBuffers.has(this.buffer))window.playedVoices++
+      return start.apply(this,args)
+    }
+  })
   await page.goto(offline?pathToFileURL(resolve('Alpine-Rush.html')).href:url)
   await page.locator('#loader').waitFor({state:'hidden'})
   await page.evaluate(()=>document.fonts.ready)
@@ -107,6 +123,9 @@ try{
   await reach(mobile,29)
   await mobile.tap('#jump')
   await mobile.waitForFunction(()=>Number(document.querySelector('#score').textContent)>=200)
+  assert.deepEqual(await mobile.evaluate(()=>[voiceBuffers.size,playedVoices]),[5,1])
+  assert.ok(await mobile.isVisible('#left'))
+  assert.ok((await mobile.locator('#jump').boundingBox()).width>=80)
   await mobile.locator('#tilt[aria-pressed="false"]').waitFor()
   assert.match(await mobile.textContent('#message'),/未收到方向数据/)
   await mobile.tap('#pause')
@@ -150,7 +169,10 @@ try{
   assert.equal(await sensor.textContent('#distance'),'0')
   await sensor.evaluate(()=>window.grant())
   await phase(sensor,'running')
+  assert.ok(await sensor.isVisible('#left'))
   await orient(3)
+  assert.ok(await sensor.isHidden('#left') && await sensor.isHidden('#right'))
+  assert.ok((await sensor.locator('#slide').boundingBox()).width>=90)
   await sensor.waitForFunction(()=>document.getElementById('message').textContent.includes('已校准'))
   for(let i=0;i<9;i++){await orient(29);await sensor.waitForTimeout(45)}
   await sensor.waitForFunction(()=>document.querySelector('#warning').textContent.includes('已刹停'))
@@ -160,6 +182,7 @@ try{
   await orient(3)
   await reach(sensor,stoppedAt+2)
   await sensor.tap('#tilt')
+  assert.ok(await sensor.isVisible('#left') && await sensor.isVisible('#right'))
   await sensor.tap('#pause')
   await sensor.tap('#retry')
   assert.equal(await sensor.getAttribute('#tilt','aria-pressed'),'false')
@@ -195,6 +218,7 @@ try{
   await local.keyboard.press('ArrowDown')
   await local.waitForFunction(()=>Number(document.querySelector('#score').textContent)===100)
   assert.match(await local.textContent('#pop'),/Snowplow/)
+  assert.deepEqual(await local.evaluate(()=>[voiceBuffers.size,playedVoices]),[5,1])
   await local.close()
   console.log('Offline file: local load and scoring OK')
   assert.deepEqual(errors,[])

@@ -40,6 +40,7 @@ export class Tilt {
     this.button.setAttribute('aria-label',this.button.title)
   }
   private reset=()=>{
+    document.body.classList.remove('tilt-ready')
     this.calibrate=true
     this.direction=0
     this.last=0
@@ -55,6 +56,7 @@ export class Tilt {
     if(this.calibrate){
       this.zero=value
       this.calibrate=false
+      document.body.classList.add('tilt-ready')
       this.notify('已校准 · 左右倾斜手机转向')
       clearTimeout(this.timer)
     }

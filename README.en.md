@@ -27,7 +27,7 @@ Play on desktop or mobile in a browser with WebGL 2. Choose English, Chinese or 
 | Jump | Space | 跳跃 |
 | Pause or resume | Esc or P | Pause button at the top right |
 
-For tilt steering, hold the phone steady when starting and allow motion access if prompted. Touch controls work if permission is denied or sensor data is unavailable. Tap the phone icon to switch modes. Rotating the screen recalibrates steering.
+For tilt steering, hold the phone steady when starting and allow motion access if prompted. Steering arrows hide after calibration and return when you disable tilt. They stay visible if permission is denied or calibration fails. Tap the phone icon to switch modes. Rotating the screen recalibrates steering.
 
 ## Speed and turning
 
@@ -46,7 +46,7 @@ Each run shuffles the other riders’ positions, speeds, moves and outfits. The 
 | Land on a rider | 300 |
 | Land on a rider off a ramp | 500 |
 
-Chain hits within five seconds to build a multiplier up to 5×. Riders who fall on their own earn you no points. Your browser synthesizes voice callouts in Japanese for the Japanese interface and in English otherwise. Web Audio generates the skiing and impact sounds.
+Chain hits within five seconds to build a multiplier up to 5×. Riders who fall on their own earn you no points. All languages use bundled English callouts synthesized in advance with eSpeak NG. Web Audio generates the skiing and impact sounds.
 
 When a snowboarder carves low, a slide can knock them down anywhere from their board to the glove touching the snow. A direct collision still ends your run. If a snowboarder suddenly cuts across your path, dodge or jump over them. A slide won’t protect you from a cut-in. Watch for sudden stops ahead. Hitting the divider, leaving the course or landing sideways can also end your run.
 

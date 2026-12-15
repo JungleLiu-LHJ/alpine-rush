@@ -1,5 +1,5 @@
 import {locale,setLocale,t} from './i18n'
-import {Announcer,CHAIN_TIME} from './announcer'
+import {CHAIN_TIME} from './announcer'
 import {Tilt} from './tilt'
 import {colors, names, shapes} from './route'
 import './style.css'
@@ -43,7 +43,6 @@ const tilt=new Tilt(el('tilt'),message=>{
   messageTimer=window.setTimeout(()=>show('message',false),1800)
 })
 const sound=new SnowSound()
-const announcer=new Announcer()
 let slowMotion=0,starting=false
 const keys=new Set<string>()
 const pointers=new Map<number,string>()
@@ -126,7 +125,7 @@ function handle(e:Feedback){
   if(e.type==='land'||e.type==='crash')view.powder.burst(run)
   if(e.type==='hit'){
     show('message',false)
-    if(sound.on)announcer.play(t(e.call),locale==='ja'?'ja-JP':'en-US')
+    void sound.announce(e.call)
     label('call',t(e.call).toUpperCase())
     show('call',!!e.call)
     view.strike(e.impact)
@@ -152,7 +151,7 @@ function sync(){
   show('how',live||run.phase==='ready')
   show('veil',!!dialog)
   el('hud').inert=!!dialog
-  if(!live){resetInput();announcer.stop()}
+  if(!live){resetInput();sound.stopVoice()}
   sound.update(run)
 }
 async function start(retry=false){
@@ -166,7 +165,7 @@ async function start(retry=false){
   dialog=''
   if(retry){
     run=new Run()
-    announcer.stop()
+    sound.stopVoice()
     slowMotion=0
     view.reset()
     el('pop').classList.remove('show')
@@ -215,7 +214,7 @@ el('start').onclick=()=>start()
 el('audio').onclick=()=>{
   sound.on=!sound.on
   if(sound.on)sound.enable()
-  else announcer.stop()
+  else sound.stopVoice()
   sound.update(run)
   refreshAudio()
   try{localStorage.setItem('rush-sound',sound.on?'1':'0')}catch{}

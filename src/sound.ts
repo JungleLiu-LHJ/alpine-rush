@@ -1,16 +1,49 @@
 import type {Run, Feedback} from './game'
+import {calls} from './announcer'
 
-// Only filtered air / snow noise. Audio starts after a player gesture.
+// Embed the short clips so even file:// play needs no network or device voices.
+const clips=import.meta.glob<string>('./voices/*.mp3',{eager:true,query:'?inline',import:'default'})
+
 export class SnowSound {
   on=true
   private context?:AudioContext
   private buffer?:AudioBuffer
   private wind?:GainNode
   private filter?:BiquadFilterNode
+  private voices=new Map<string,Promise<AudioBuffer|undefined>>()
+  private voice?:AudioBufferSourceNode
+  private sequence=0
+  stopVoice(){
+    this.sequence++
+    this.voice?.stop()
+    this.voice=undefined
+  }
+  async announce(title:string){
+    const c=this.context
+    if(!title||!this.on||!c)return
+    this.stopVoice()
+    const sequence=this.sequence
+    const buffer=await this.voices.get(title)
+    if(!buffer||sequence!==this.sequence)return
+    const voice=this.voice=c.createBufferSource()
+    voice.buffer=buffer
+    voice.connect(c.destination)
+    voice.start(c.currentTime+.06)
+  }
   enable(){
     if(!this.on||!window.AudioContext)return
     if(this.context){void this.context.resume();return}
     const c=this.context=new AudioContext()
+    void c.resume()
+    for(const key of calls){
+      const url=clips[`./voices/${key.toLowerCase().replaceAll(' ','-')}.mp3`]
+      if(!url)continue
+      const bytes=Uint8Array.from(atob(url.split(',')[1]),ch=>ch.charCodeAt(0))
+      this.voices.set(key,c.decodeAudioData(bytes.buffer).catch(error=>{
+        console.warn(key,error)
+        return undefined
+      }))
+    }
     const buf=this.buffer=c.createBuffer(1,c.sampleRate*3,c.sampleRate)
     const data=buf.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
