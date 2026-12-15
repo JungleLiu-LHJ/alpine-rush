@@ -200,6 +200,7 @@ function renderPanel(){
   label('hits',run.hits)
   show('runDetails',end)
   show('shareRun',end)
+  show('safety',end)
   if(end){
     const breakdown=el('breakdown')
     breakdown.replaceChildren()

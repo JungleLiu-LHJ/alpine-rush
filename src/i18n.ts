@@ -40,6 +40,7 @@ const translations: Record<string, [string,string]> = {
   '普通滑手':['Cruising','フリーラン'],
   '扫码开滑':['Scan to play','スキャンして遊ぶ'],
   '分享战绩':['Share run','戦績をシェア'],
+  '雪道千万条，安全第一条。':['Save the takedowns for the game.','ゲレンデでは安全第一。'],
   '最远创飞':['Longest launch','最長飛距離'],
   '实况照片':['Live Photo','Live Photo'],
   '返回图片':['Still photo','静止画に戻る'],

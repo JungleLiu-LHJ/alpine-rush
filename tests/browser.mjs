@@ -73,6 +73,7 @@ try{
   assert.equal(await localized.innerText('#heading'),'一時停止中')
   assert.ok(await localized.isHidden('#runDetails'))
   assert.ok(await localized.isHidden('#shareRun'))
+  assert.ok(await localized.isHidden('#safety'))
   assert.equal(await localized.textContent('#distance'),pausedAt)
   await localized.click('#action')
   await slideCue(localized)
@@ -80,11 +81,13 @@ try{
   await phase(localized,'over')
   assert.equal(await localized.innerText('#reason'),'正面衝突')
   assert.equal(await localized.innerText('#playLink'),'スキャンして遊ぶ')
+  assert.equal(await localized.innerText('#safety b'),'ゲレンデでは安全第一。')
   await localized.selectOption('#language','en')
   assert.equal(await localized.innerText('#reason'),'Head-on collision')
   assert.doesNotMatch(await localized.textContent('#runDetails'),/\p{Script=Han}/u)
   assert.equal(await localized.innerText('#runDetails h3'),'Takedown stats')
   assert.equal(await localized.innerText('#playLink'),'Scan to play')
+  assert.equal(await localized.innerText('#safety b'),'Save the takedowns for the game.')
   assert.deepEqual(await localized.locator('#breakdown dt').allTextContents(),
     ['Flatland tricks','Carving','Beginner','Freestyle','Short turns','Cruising'])
   assert.deepEqual(await localized.locator('#breakdown dd').allTextContents(),Array(6).fill('0'))
@@ -98,6 +101,8 @@ try{
   }
   await small.tap('#start')
   await phase(small,'over')
+  assert.equal(await small.innerText('#safety b'),'雪道千万条，安全第一条。')
+  assert.equal(await small.innerText('#safety span'),'Ski safe. Give others room.')
   await shot(small,'phone-result')
   // Simulate file sharing without opening a system sheet or sending a message.
   await small.evaluate(()=>{
