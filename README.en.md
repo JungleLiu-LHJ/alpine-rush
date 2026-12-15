@@ -2,6 +2,8 @@
 
 **[⛷ Play in your browser](https://alpine-rush-exr.pages.dev/)** · [简体中文](README.md) | English
 
+**[Free for noncommercial use](LICENSE)** · Commercial use requires a signed revenue-sharing agreement with the author in advance. [Request a commercial license](https://github.com/JungleLiu-LHJ/alpine-rush/issues/new)
+
 We made Alpine Rush to make up for the one thing you can’t do on a real ski slope — slide-tackle the skier ahead of you. Press ↓ to sweep them off their feet, then hit a ramp and land on the next rider to keep your combo going.
 
 Play on desktop or mobile in a browser with WebGL 2. Choose English, Chinese or Japanese before a run or while paused. Your language, best score, longest run and mute preference stay in that browser.

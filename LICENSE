@@ -1,0 +1,97 @@
+雪道狂飙（Alpine Rush）非商业使用许可 1.0
+Alpine Rush Noncommercial License 1.0
+
+Copyright © 2026 JungleLiu-LHJ
+https://github.com/JungleLiu-LHJ/alpine-rush
+
+1. 适用范围
+本许可适用于本项目中许可人 JungleLiu-LHJ 有权许可的代码、文档、图像、
+音频及其他游戏素材（合称“本作品”）。第三方内容及依赖项按各自的许可
+使用，包括采用 MIT 许可的 Three.js 和采用 SIL Open Font License 1.1
+的 Barlow Condensed、Racing Sans One 字体。本许可不限制法律规定的
+例外或使用者另行享有的权利。
+
+2. 非商业使用
+遵守本许可时，你可在全球范围内免费、非独占地为非商业目的运行、复制、
+学习、修改、展示、托管和分发本作品及其修改版。非商业目的指不以直接
+或间接取得商业利益或金钱报酬为目的，例如个人娱乐、学习和免费的非商业
+社区项目。
+
+3. 署名与分享
+分发本作品或修改版时，须随附本许可全文，保留版权声明和项目链接，
+并显著说明所作修改。公开托管游戏时，须在游戏或其介绍页提供可见的
+作者署名、项目链接和许可全文链接。不得移除本作品的非商业限制，
+也不得暗示许可人认可你的版本。
+
+4. 商业授权与收入分成
+本许可不授予任何商业使用权。商业使用包括但不限于销售、付费下载、
+订阅、游戏内购、广告变现、商业赞助、品牌推广、收费代开发，以及将
+本作品或修改版整合进商业产品或服务。免费提供给最终用户并不当然
+构成非商业使用。
+
+任何商业使用开始前，须与许可人另行签署书面商业许可协议，约定向
+许可人支付收入分成。协议须明确授权范围、分成比例、收入计算口径、
+收入报告、结算周期及付款方式。未签署协议不得商用。署名、提交申请、
+单方承诺或自行付款均不构成商业授权。
+
+商业授权申请：https://github.com/JungleLiu-LHJ/alpine-rush/issues/new
+请仅公开说明拟议用途，勿在公开议题中披露机密信息。
+
+5. 终止与保留权利
+违反本许可时，本许可授予你的权利自动终止。除非另有合法依据，你须
+停止使用和分发本作品。许可人保留所有未明确授予的权利。在法律允许
+的范围内，本作品按现状提供，不附带任何担保。中英文如有歧义，以
+中文为准。
+
+English translation
+
+1. Scope
+This license covers the code, documentation, images, audio and other game
+assets in this project that JungleLiu-LHJ (the Licensor) has the right to
+license (the Work). Third-party materials and dependencies remain subject
+to their own licenses, including Three.js under the MIT License and the
+Barlow Condensed and Racing Sans One fonts under the SIL Open Font
+License 1.1. Statutory exceptions and independently held rights remain
+unaffected.
+
+2. Noncommercial use
+Subject to these terms, you receive a worldwide, royalty-free, nonexclusive
+license to run, copy, study, modify, display, host and distribute the Work
+and modified versions for noncommercial purposes only. Noncommercial use
+has no purpose of obtaining direct or indirect commercial advantage or
+monetary compensation. Examples include personal play, study and free
+noncommercial community projects.
+
+3. Attribution and sharing
+When distributing the Work or a modified version, include this entire
+license, retain the copyright notice and project URL, and clearly identify
+any changes. When hosting the game publicly, visibly credit the author and
+link to the project and full license in the game or on its landing page.
+You may not remove the noncommercial restrictions on the Work or imply
+that the Licensor endorses your version.
+
+4. Commercial licensing and revenue sharing
+This license grants no commercial rights. Commercial use includes sales,
+paid downloads, subscriptions, in-game purchases, advertising revenue,
+commercial sponsorships, brand promotion, paid development for clients
+and integration of the Work or modified versions into commercial products
+or services. Free access for end users alone does not make a use
+noncommercial.
+
+Before any commercial use, you and the Licensor must sign a separate
+written commercial license agreement requiring you to pay the Licensor
+a share of revenue. It must specify the scope of permission, revenue
+share percentage, revenue calculation basis, reporting obligations,
+settlement schedule and payment method. No commercial use is permitted
+without a signed agreement. Attribution, a request, a unilateral promise
+or an unsolicited payment does not grant commercial permission.
+
+Request a license at https://github.com/JungleLiu-LHJ/alpine-rush/issues/new
+Describe the intended use only. Keep confidential details out of public issues.
+
+5. Termination and reserved rights
+Your rights under this license terminate automatically upon breach.
+Unless otherwise legally authorized, you must stop using and distributing
+the Work. The Licensor reserves all rights not expressly granted. To the
+extent permitted by law, the Work is provided as is, without warranties.
+The Chinese text controls in case of discrepancy.
