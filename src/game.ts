@@ -3,7 +3,7 @@ import {callout,CHAIN_TIME} from './announcer'
 import {maybeFall} from './mistakes'
 import { Route, GRADE, defaultRoute } from './route'
 export {GRADE} from './route'
-import { snowboard, twin, carveDepth, LOW_CARVE, styleData, styleMotion, speedAt, type Style, type Technique } from './disciplines'
+import { snowboard, twin, carveDepth, LOW_CARVE, styleData, styleMotion, speedAt, emptyTally, riderGroup, type Style, type Technique } from './disciplines'
 import {contactPatch} from './snow'
 // Position is in metres. s increases downhill, x is lateral distance from the run's centre.
 export const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x))
@@ -85,6 +85,7 @@ export class Run {
   elapsed = 0
   score = 0
   hits = 0
+  readonly hitsByGroup = {...emptyTally}
   combo = 0
   since = 10
   peak = 0
@@ -462,6 +463,7 @@ export class Run {
     this.score += points
     this.since = 0
     this.hits++
+    this.hitsByGroup[riderGroup[r.style]]++
     p.speed -= Math.min(p.speed*.35,force * (stomp ? .46 : 1.1))
     p.vx -= force * r.spin * .56
     if (stomp) p.vy = 2.25

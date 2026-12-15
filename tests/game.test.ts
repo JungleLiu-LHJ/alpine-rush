@@ -20,8 +20,23 @@ test('straight collision knocks both skiers down and ends a run',()=>{
   assert.equal(run.phase,'over')
   assert.equal(run.cause,'正面相撞')
   assert.equal(run.score,0)
+  assert.ok(Object.values(run.hitsByGroup).every(count=>count===0))
   assert.ok(run.riders.some(r=>r.fall&&r.impact?.kind==='crash'))
   assert.equal(events.filter(e=>e.type==='crash').length,1)
+})
+test('all 15 styles count once in the run breakdown even after riders leave the slope',()=>{
+  const run=new Run(11)
+  run.start()
+  const styles=[...snowboard,...twin]
+  run.riders=styles.map((style,id)=>({
+    ...run.riders[0],id,style,board:id<snowboard.length,behavior:'cruise',
+    x:0,base:0,s:.1,width:0,phase:0,
+  }))
+  run.slide()
+  for(let i=0;i<330;i++)run.step(dt,neutral())
+  assert.equal(run.hits,styles.length)
+  assert.deepEqual(run.hitsByGroup,{平花佬:1,刻滑佬:4,新手:4,自由式:1,小回转:1,普通滑手:4})
+  assert.ok(Object.values(new Run().hitsByGroup).every(count=>count===0))
 })
 for(const [label,frame,score] of [['下铲',308,100],['腾空撞击',340,200],['踩踏',301,300]] as const){
   test(label+' scores once per rider, including the impact style',()=>{
@@ -32,6 +47,7 @@ for(const [label,frame,score] of [['下铲',308,100],['腾空撞击',340,200],['
       },seed)
       assert.equal(run.score,score)
       assert.equal(run.hits,1)
+      assert.equal(run.hitsByGroup.新手,1)
       assert.equal(run.phase,'running')
       const hit=events.find(e=>e.type==='hit')
       assert.equal(hit?.impact.style,'犁式')

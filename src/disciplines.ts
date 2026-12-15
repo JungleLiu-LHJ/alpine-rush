@@ -3,6 +3,14 @@ import type { Rider } from './game'
 export const snowboard = ['新手推坡','落叶飘','换刃','走刃','正常滑行','搓雪小回转','平花','八字刻滑','一顺刻滑','贴地刻滑'] as const
 export const twin = ['双板新手','犁式','平行式','双板自由式','双板刻滑'] as const
 export type Style = typeof snowboard[number] | typeof twin[number]
+export const emptyTally = {平花佬:0, 刻滑佬:0, 新手:0, 自由式:0, 小回转:0, 普通滑手:0}
+export const riderGroup:Record<Style,keyof typeof emptyTally>={
+  平花:'平花佬',
+  八字刻滑:'刻滑佬', 一顺刻滑:'刻滑佬', 贴地刻滑:'刻滑佬', 双板刻滑:'刻滑佬',
+  新手推坡:'新手', 落叶飘:'新手', 双板新手:'新手', 犁式:'新手',
+  双板自由式:'自由式', 搓雪小回转:'小回转',
+  换刃:'普通滑手', 走刃:'普通滑手', 正常滑行:'普通滑手', 平行式:'普通滑手',
+}
 export type Spray = 'fan' | 'edge' | 'pivot' | 'spin' | 'glide'
 
 // Typical fall-line speed, lateral amplitude and angular frequency (metres, radians, seconds).

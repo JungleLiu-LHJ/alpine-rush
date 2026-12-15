@@ -194,6 +194,18 @@ function renderPanel(){
   label('points',run.score)
   label('length',Math.floor(run.p.s)+' m')
   label('hits',run.hits)
+  show('runDetails',end)
+  if(end){
+    const breakdown=el('breakdown')
+    breakdown.replaceChildren()
+    for(const [group,count] of Object.entries(run.hitsByGroup)){
+      const name=document.createElement('dt'),value=document.createElement('dd')
+      name.textContent=t(group)
+      value.textContent=String(count)
+      value.classList.toggle('scored',count>0)
+      breakdown.append(name,value)
+    }
+  }
   label('record',t('个人最佳')+'  '+best+' '+t('分')+'  ·  '+bestDistance+' m')
   label('action',guide?t('知道了'):end?t('再滑一次'):t('继续滑行'))
   show('result',!guide)
@@ -277,7 +289,7 @@ for(const id of ['left','right','jump','slide']){
   }
 }
 window.addEventListener('keydown',e=>{
-  if(e.target instanceof HTMLSelectElement)return
+  if(e.target instanceof HTMLSelectElement || e.target instanceof HTMLAnchorElement)return
   if(e.metaKey||e.altKey||e.ctrlKey||!view)return
   if(!['ArrowLeft','ArrowRight','KeyA','KeyD','ArrowUp','KeyW','KeyS','Space','ArrowDown','Enter','Escape','KeyP'].includes(e.code))return
   if((e.code==='Enter'||e.code==='Space') && document.activeElement instanceof HTMLButtonElement &&
