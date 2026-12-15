@@ -41,6 +41,18 @@ const phase=(p,value)=>p.waitForFunction(v=>document.body.dataset.phase===v,valu
 const reach=(p,d)=>p.waitForFunction(n=>Number(document.querySelector('#distance').textContent)>=n,d)
 const slideCue=p=>p.waitForFunction(()=>document.querySelector('#warning.cue:not([hidden])'))
 const shot=(p,id)=>p.screenshot({path:directory+'/'+id+'.png'})
+async function savePoster(page,id){
+  await page.click('#shareRun')
+  const poster=page.locator('#poster')
+  await poster.waitFor({state:'visible'})
+  await poster.evaluate(img=>img.decode())
+  assert.deepEqual(await poster.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[1080,1350])
+  assert.ok(await page.locator('#shareDialog').evaluate(p=>p.scrollHeight<=p.clientHeight && p.scrollWidth<=p.clientWidth))
+  await shot(page,'share-'+id)
+  const download=page.waitForEvent('download')
+  await page.click('#saveImage')
+  await (await download).saveAs(directory+'/poster-'+id+'.png')
+}
 try{
   const localized=await open(1280,800)
   await localized.selectOption('#language','en')
@@ -59,6 +71,7 @@ try{
   await localized.selectOption('#language','ja')
   assert.equal(await localized.innerText('#heading'),'一時停止中')
   assert.ok(await localized.isHidden('#runDetails'))
+  assert.ok(await localized.isHidden('#shareRun'))
   assert.equal(await localized.textContent('#distance'),pausedAt)
   await localized.click('#action')
   await slideCue(localized)
@@ -85,6 +98,27 @@ try{
   await small.tap('#start')
   await phase(small,'over')
   await shot(small,'phone-result')
+  // Simulate file sharing without opening a system sheet or sending a message.
+  await small.evaluate(()=>{
+    Object.defineProperties(navigator,{
+      canShare:{value:({files})=>files.length===1 && files[0].type==='image/png'},
+      clipboard:{value:{writeText:async text=>{window.copied=text}}},
+      share:{value:async({files})=>{
+        if(window.shared)throw new DOMException('Blocked','NotAllowedError')
+        window.shared=files[0].name
+        throw new DOMException('Cancelled','AbortError')
+      }},
+    })
+  })
+  await savePoster(small,'phone')
+  await small.tap('#sendImage')
+  assert.equal(await small.evaluate(()=>window.shared),'Alpine-Rush-0.png')
+  assert.ok(await small.isVisible('#saveImage'))
+  await small.tap('#sendImage')
+  assert.match(await small.innerText('#shareHint'),/长按图片/)
+  await small.tap('#copyLink')
+  assert.equal(await small.evaluate(()=>window.copied),'https://alpine-rush-exr.pages.dev/')
+  await small.tap('#closeShare')
   for(const viewport of [{width:320,height:568},{width:667,height:375}]){
     await small.setViewportSize(viewport)
     for(const lang of ['en','ja','zh-CN']){
@@ -94,6 +128,11 @@ try{
     }
   }
   await shot(small,'landscape-result')
+  await small.selectOption('#language','en')
+  await savePoster(small,'landscape')
+  await small.keyboard.press('Escape')
+  assert.ok(await small.isHidden('#shareDialog'))
+  await phase(small,'over')
   await small.close()
   console.log('Languages: persistence, guide, pause, alerts, results and phone layouts OK')
   const page=await open(1440,900)
@@ -249,8 +288,16 @@ try{
   assert.equal(await local.locator('#breakdown dd').evaluateAll(nodes=>nodes.reduce((sum,n)=>sum+Number(n.textContent),0)),Number(await local.textContent('#hits')))
   assert.ok(await local.locator('#playLink img').evaluate(img=>img.complete && img.naturalWidth>0))
   await shot(local,'result-en')
+  await local.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>false}))
+  await savePoster(local,'english')
+  assert.ok(await local.isHidden('#sendImage'))
+  await local.click('#closeShare')
   await local.selectOption('#language','zh-CN')
   await shot(local,'result')
+  await savePoster(local,'chinese')
+  await local.click('#closeShare')
+  await local.click('#action')
+  await phase(local,'running')
   await local.close()
   console.log('Offline file: local load and scoring OK')
   assert.deepEqual(errors,[])

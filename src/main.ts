@@ -7,6 +7,7 @@ import { TextureLoader } from 'three'
 import { Run, neutral, clamp, type Feedback, type Rider } from './game'
 import { View } from './view'
 import { SnowSound } from './sound'
+import { RunShare } from './share'
 
 const el=(id:string)=>document.getElementById(id)!
 function show(id:string,visible:boolean){
@@ -43,6 +44,7 @@ const tilt=new Tilt(el('tilt'),message=>{
   messageTimer=window.setTimeout(()=>show('message',false),1800)
 })
 const sound=new SnowSound()
+const share=new RunShare()
 let slowMotion=0,starting=false
 const keys=new Set<string>()
 const pointers=new Map<number,string>()
@@ -60,15 +62,15 @@ const refreshAudio=()=>setIcon('audio',sound.on?'sound-on':'sound-off',sound.on?
 // Keep references to the original text nodes so replacing copy preserves icons and controls.
 const language=el('language') as HTMLSelectElement
 const copy=new Map<Node,string>()
-for(const root of document.querySelectorAll('title, #world, #hud, #veil, #loader')){
+for(const root of document.querySelectorAll('title, #world, #hud, #veil, #shareDialog, #loader')){
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
   while(walker.nextNode()){
     const node=walker.currentNode
     if(node.parentElement?.closest('select'))continue
     if(/\p{Script=Han}/u.test(node.nodeValue!))copy.set(node,node.nodeValue!)
   }
-  for(const element of [root,...root.querySelectorAll('[title],[aria-label]')]){
-    for(const name of ['title','aria-label']){
+  for(const element of [root,...root.querySelectorAll('[title],[aria-label],[alt]')]){
+    for(const name of ['title','aria-label','alt']){
       const attr=element.getAttributeNode(name)
       if(attr)copy.set(attr,attr.value)
     }
@@ -164,6 +166,7 @@ async function start(retry=false){
   starting=false
   dialog=''
   if(retry){
+    share.reset()
     run=new Run()
     sound.stopVoice()
     slowMotion=0
@@ -195,6 +198,7 @@ function renderPanel(){
   label('length',Math.floor(run.p.s)+' m')
   label('hits',run.hits)
   show('runDetails',end)
+  show('shareRun',end)
   if(end){
     const breakdown=el('breakdown')
     breakdown.replaceChildren()
@@ -235,6 +239,7 @@ el('how').onclick=()=>openPanel('help')
 el('pause').onclick=()=>openPanel('pause')
 el('close').onclick=closePanel
 el('action').onclick=closePanel
+el('shareRun').onclick=()=>share.open(run)
 el('retry').onclick=()=>start(true)
 show('screen',!!document.fullscreenEnabled)
 el('screen').onclick=async ()=>{
@@ -289,6 +294,7 @@ for(const id of ['left','right','jump','slide']){
   }
 }
 window.addEventListener('keydown',e=>{
+  if(share.dialog.open)return
   if(e.target instanceof HTMLSelectElement || e.target instanceof HTMLAnchorElement)return
   if(e.metaKey||e.altKey||e.ctrlKey||!view)return
   if(!['ArrowLeft','ArrowRight','KeyA','KeyD','ArrowUp','KeyW','KeyS','Space','ArrowDown','Enter','Escape','KeyP'].includes(e.code))return
@@ -317,7 +323,7 @@ window.addEventListener('blur',blur)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)blur()})
 let resized=false
 window.addEventListener('resize',()=>{view?.resize();resized=true})
-window.addEventListener('contextmenu',e=>e.preventDefault())
+window.addEventListener('contextmenu',e=>{if(!share.dialog.open)e.preventDefault()})
 const skills=[...document.querySelectorAll<HTMLElement>('[data-key]')]
 function hud(){
   const p=run.p
@@ -410,6 +416,7 @@ function frame(now:number){
   hud()
   sound.update(run)
   view.render(run,dt)
+  if(run.phase==='running'||run.phase==='over')share.capture(run,view.renderer.domElement)
   requestAnimationFrame(frame)
 }
 async function init(){
