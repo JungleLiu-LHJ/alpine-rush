@@ -246,16 +246,21 @@ h2{font-weight:900;font-style:italic;font-size:34px;margin:6px 0 8px}
 #shareDialog{width:min(94vw,450px);max-width:96vw;max-height:96dvh;padding:18px;border:1px solid #ffffff47;border-radius:22px;background:#102944;color:white;text-align:center;touch-action:pan-y}
 #shareDialog::backdrop{background:#051629de}
 #closeShare{position:absolute;right:8px;top:8px;background:#07182ee6;width:36px;height:36px}
-#shareTitle{font-size:22px;margin:12px 0 6px}
-#poster{display:block;width:min(100%,max(160px,calc(76dvh - 174px)));aspect-ratio:4/5;margin:auto;border-radius:10px;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default}
+#shareHeading{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0 6px;flex-wrap:wrap}
+#shareTitle{font-size:21px;margin:0}
+#liveToggle{border:1px solid #ffffff70;border-radius:20px;padding:6px 10px;gap:6px;font-size:13px;font-weight:700}
+#liveToggle[aria-pressed=true]{color:var(--night);background:var(--lime)}
+#poster,#livePreview{display:block;width:min(100%,max(140px,calc(76dvh - 206px)));aspect-ratio:4/5;margin:auto;border-radius:10px;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default}
 #shareHint{font-size:14px;color:#d9e8fc;margin:6px 0 14px;line-height:1.45;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 #shareOptions{display:flex;gap:8px}
 #shareOptions>*{flex:1;display:grid;place-items:center;border:1px solid #ffffff65;border-radius:11px;min-height:46px;font-weight:700;font-size:14px;text-decoration:none;color:white}
-#sendImage,#sendImage[hidden]+#saveImage{background:var(--lime);color:var(--night);border:0}
+#sendImage,#sendImage[hidden]+#saveImage,#saveLive{background:var(--lime);color:var(--night);border:0}
 @media(max-height:520px) and (min-width:510px){
   #shareDialog[open]{width:min(94vw,660px);display:flex;align-items:center;gap:16px;padding:12px}
   #shareDialog>div{flex:1}
-  #shareDialog #poster{width:calc(76dvh - 24px);max-width:48%}
+  #shareDialog :is(#poster,#livePreview){width:calc(76dvh - 24px);max-width:48%}
+  #shareHeading{margin:0 24px 5px 0;gap:6px}
+  #shareTitle{font-size:17px}
   #shareOptions{flex-wrap:wrap}
   #shareOptions>*{flex-basis:40%}
 }

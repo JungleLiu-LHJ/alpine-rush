@@ -1,12 +1,14 @@
 import type { Run } from './game'
 import { locale, t } from './i18n'
+import { Highlight } from './highlight'
+import { canMakeLivePhoto, encodeLivePhoto } from './livePhoto'
 
 const fallback='保存或长按图片，再发到微信或 Instagram。'
 const lime='#deff34', white='#ffffff', ice='#c0d7ef'
 const numberFont=(size:number)=>'italic 800 '+size+'px "Barlow Condensed", sans-serif'
 const family='system-ui, sans-serif'
 
-async function posterBlob(run:Run,photo:HTMLCanvasElement,qr:HTMLImageElement){
+async function poster(run:Run,qr:HTMLImageElement,distance?:number){
   await Promise.all([document.fonts.load(numberFont(96)),document.fonts.load('48px "Racing Sans One"'),qr.decode()])
   const card=document.createElement('canvas')
   card.width=1080
@@ -27,12 +29,6 @@ async function posterBlob(run:Run,photo:HTMLCanvasElement,qr:HTMLImageElement){
   background.addColorStop(1,'#08192f')
   c.fillStyle=background
   c.fillRect(0,0,1080,1350)
-  c.save()
-  c.clip(new Path2D('M500 0H1080V763L385 816Z'))
-  c.drawImage(photo,360,0)
-  c.restore()
-  fill('M487 0H504L389 816L371 818Z',lime)
-  fill('M371 817L1080 759V772L369 830Z',lime)
   fill('M56 95L94 45L107 66L99 77L92 67L71 95Z',lime)
   fill('M83 95L118 49L145 95H130L117 71L102 95Z',white)
   text('ALPINE RUSH',158,88,'46px "Racing Sans One"',white,294)
@@ -61,13 +57,44 @@ async function posterBlob(run:Run,photo:HTMLCanvasElement,qr:HTMLImageElement){
   c.drawImage(qr,692,884,328,328)
   c.textAlign='center'
   text(t('扫码开滑'),856,1275,'bold 36px '+family,white,346)
-  return new Promise<Blob>((resolve,reject)=>card.toBlob(b=>b?resolve(b):reject(new Error('PNG export failed')),'image/png'))
+  // The photo window is the only moving part of the poster.
+  return (photo:HTMLCanvasElement)=>{
+    c.textAlign='left'
+    c.save()
+    c.clip(new Path2D('M500 0H1080V763L385 816Z'))
+    c.drawImage(photo,360,0,720,840)
+    c.restore()
+    fill('M487 0H504L389 816L371 818Z',lime)
+    fill('M371 817L1080 759V772L369 830Z',lime)
+    if(distance!==undefined){
+      fill('M554 46H1080V128H542Z','#08192fe6')
+      text(t('最远创飞'),578,100,'bold 34px '+family,white,272)
+      c.textAlign='right'
+      text(distance.toFixed(1)+' m',1040,106,numberFont(54),lime,177)
+    }
+    return card
+  }
+}
+
+function snapshot(world:HTMLCanvasElement,width:number,photo=document.createElement('canvas')){
+  if(photo.width!==width){
+    photo.width=width
+    photo.height=width*7/6
+  }
+  const w=world.width,h=world.height,scale=Math.max(width/w,photo.height/h)
+  photo.getContext('2d')?.drawImage(world,(width-w*scale)/2,(photo.height-h*scale)*.73,w*scale,h*scale)
+  return photo
 }
 
 export class RunShare {
   readonly dialog=document.querySelector<HTMLDialogElement>('#shareDialog')!
-  private readonly photo=document.createElement('canvas')
-  private captured=-1
+  highlight=new Highlight<HTMLCanvasElement>()
+  private photo?:HTMLCanvasElement
+  private readonly video=document.querySelector<HTMLVideoElement>('#livePreview')!
+  private readonly toggle=document.querySelector<HTMLButtonElement>('#liveToggle')!
+  private readonly archive=document.querySelector<HTMLAnchorElement>('#saveLive')!
+  private readonly copy=document.getElementById('copyLink')!
+  private task?:AbortController
   private readonly preview=document.querySelector<HTMLImageElement>('#poster')!
   private readonly save=document.querySelector<HTMLAnchorElement>('#saveImage')!
   private readonly send=document.querySelector<HTMLButtonElement>('#sendImage')!
@@ -77,7 +104,7 @@ export class RunShare {
 
   constructor(){
     document.getElementById('closeShare')!.onclick=()=>this.dialog.close()
-    document.getElementById('copyLink')!.onclick=async()=>{
+    this.copy.onclick=async()=>{
       try{
         await navigator.clipboard.writeText(this.link.href)
         this.hint.textContent=t('已复制游戏链接')
@@ -87,6 +114,14 @@ export class RunShare {
     }
     this.dialog.onclose=()=>{
       this.generation++
+      this.task?.abort()
+      this.toggle.onclick=null
+      this.video.pause()
+      URL.revokeObjectURL(this.video.src)
+      URL.revokeObjectURL(this.archive.href)
+      this.video.removeAttribute('src')
+      this.video.load()
+      this.archive.removeAttribute('href')
       URL.revokeObjectURL(this.preview.src)
       this.preview.removeAttribute('src')
       this.save.removeAttribute('href')
@@ -95,33 +130,75 @@ export class RunShare {
   }
 
   reset(){
-    this.captured=-1
-    this.photo.width=0
+    this.highlight=new Highlight()
+    this.photo=undefined
   }
 
-  // Copy just the opening run and first takedown before WebGL clears the frame.
-  capture(run:Run,world:HTMLCanvasElement){
-    if(this.captured>0 || (this.captured===0 && (!run.hits || run.since<.18)))return
-    if(this.captured<0 && run.p.s<8 && run.phase!=='over')return
-    this.captured=run.hits
-    const w=world.width,h=world.height,scale=Math.max(720/w,840/h)
-    this.photo.width=720
-    this.photo.height=840
-    this.photo.getContext('2d')?.drawImage(world,(720-w*scale)/2,(840-h*scale)*.73,w*scale,h*scale)
+  capture(run:Run,world:HTMLCanvasElement,seconds:number){
+    const over=run.phase==='over'
+    if(!this.photo && (run.p.s>=8 || over))this.photo=snapshot(world,720)
+    const near=run.phase==='running' && run.riders.some(r=>!r.fall && Math.abs(r.x-run.p.x)<4 && r.s>=run.p.s && r.s-run.p.s<13)
+    this.highlight.sample(seconds,near,over,reuse=>snapshot(world,432,reuse))
+  }
+
+  private mode(live:boolean){
+    this.toggle.setAttribute('aria-pressed',String(live))
+    this.toggle.querySelector('span')!.textContent=t(live?'返回图片':'实况照片')
+    this.preview.hidden=this.save.hidden=this.copy.hidden=live
+    this.send.hidden=live || !this.send.onclick
+    this.video.hidden=this.archive.hidden=!live
+    if(!live)this.video.pause()
+    this.hint.textContent=live?t('解压后将 JPG 和 MOV 一起导入 Mac「照片」，再同步到 iPhone。'):
+      this.send.hidden?t(fallback):t('在分享菜单中选择微信或 Instagram，也可以先保存图片。')
+  }
+
+  private async enableLive(draw:(photo:HTMLCanvasElement)=>HTMLCanvasElement,generation:number){
+    const clip=this.highlight.best
+    if(!clip || clip.frames.length<3 || !await canMakeLivePhoto() || generation!==this.generation)return
+    this.toggle.hidden=false
+    this.toggle.onclick=async()=>{
+      if(!this.video.hidden){this.mode(false);return}
+      const task=this.task=new AbortController()
+      this.toggle.disabled=true
+      try{
+        if(!this.video.src){
+          this.hint.textContent=t('正在生成实况照片…')
+          const pair=await encodeLivePhoto(clip.frames.length,clip.cover,i=>draw(clip.frames[i].image),task.signal)
+          if(task.signal.aborted)return
+          this.video.src=URL.createObjectURL(pair.movie)
+          this.archive.href=URL.createObjectURL(pair.archive)
+          this.archive.download=pair.name+'.zip'
+        }
+        this.mode(true)
+        await this.video.play()
+      }catch{
+        if(task.signal.aborted)return
+        this.mode(false)
+        this.toggle.hidden=true
+        this.hint.textContent=t('无法生成实况照片，已切回图片。')
+      }finally{
+        if(!task.signal.aborted)this.toggle.disabled=false
+      }
+    }
   }
 
   async open(run:Run){
     const generation=++this.generation
-    this.preview.hidden=this.send.hidden=this.save.hidden=true
+    this.toggle.disabled=false
+    this.copy.hidden=false
+    this.preview.hidden=this.send.hidden=this.save.hidden=this.toggle.hidden=this.video.hidden=this.archive.hidden=true
     this.hint.textContent=t('正在生成战绩图片…')
     this.dialog.showModal()
     try{
-      const blob=await posterBlob(run,this.photo,this.link.querySelector('img')!)
+      const best=this.highlight.best
+      const draw=await poster(run,this.link.querySelector('img')!,best?.flight.distance)
+      const card=draw(best?best.frames[best.cover].image:this.photo!)
+      const blob=await new Promise<Blob>((resolve,reject)=>card.toBlob(b=>b?resolve(b):reject(new Error('PNG export failed'))))
       if(!this.dialog.open || generation!==this.generation)return
       this.preview.src=this.save.href=URL.createObjectURL(blob)
       this.save.download='Alpine-Rush-'+run.score+'.png'
-      this.preview.hidden=this.save.hidden=false
-      this.hint.textContent=t(fallback)
+      this.mode(false)
+      void this.enableLive(draw,generation)
       if(!navigator.share || !navigator.canShare || !window.File)return
       const files=[new File([blob],this.save.download,{type:blob.type})]
       if(!navigator.canShare({files}))return

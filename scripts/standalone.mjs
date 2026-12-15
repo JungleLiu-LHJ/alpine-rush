@@ -2,7 +2,7 @@
 import {build} from 'vite'
 import {readFile,writeFile} from 'node:fs/promises'
 
-const notices=await Promise.all(['three','@fontsource/barlow-condensed','@fontsource/racing-sans-one'].map(async name=>
+const notices=await Promise.all(['three','fflate','@fontsource/barlow-condensed','@fontsource/racing-sans-one'].map(async name=>
   name+'\n'+await readFile('node_modules/'+name+'/LICENSE','utf8')))
 await writeFile('dist/THIRD_PARTY.txt',notices.join('\n\n'))
 const {output}=await build({configFile:false,base:'./',logLevel:'warn',build:{

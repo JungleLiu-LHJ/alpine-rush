@@ -33,6 +33,7 @@ export class Tumble {
   private rebound=false
   readonly pelvis:Pin
   readonly centre=V()
+  private readonly origin=V()
   constructor(private rig:Skier,readonly hit:Impact,altitude=0,readonly route=defaultRoute){
     const {side,kind,force,forward,vx}=hit
     altitude=Math.max(altitude,snowAt(hit.x-center(hit.s),hit.s,route).height)
@@ -67,6 +68,7 @@ export class Tumble {
     this.pelvis=pin(rig.chest.position,.26,.189)
     this.chest=pin(V(0,.48,0).applyQuaternion(rig.chest.quaternion).add(rig.chest.position),.17,.174,.66)
     this.helmet=pin(rig.head.position,.65,.175,1)
+    this.origin.lerpVectors(this.chest.p,this.pelvis.p,.5)
     const core=[this.pelvis,this.chest]
     for(let i=0;i<2;i++){
       const hip=pin(rig.thighs[i].position,.39,.129)
@@ -162,6 +164,13 @@ export class Tumble {
         pin.last.x-=step*strength*this.hit.side*.86
         pin.last.z+=step*strength*.64
       }
+    }
+    // Measure the torso in the fixed impact frame, before the landing slide.
+    const flight=this.hit.flight
+    if(flight && !flight.landed){
+      this.centre.lerpVectors(this.chest.p,this.pelvis.p,.5)
+      flight.distance=Math.hypot(this.centre.x-this.origin.x,this.centre.z-this.origin.z)
+      flight.landed=this.centre.y-this.floor(this.centre)<.31
     }
     this.age+=step
   }

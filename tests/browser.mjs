@@ -3,7 +3,8 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {chromium} from '@playwright/test'
 import {preview} from 'vite'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
+import {unzipSync} from 'fflate'
 
 const server=await preview({preview:{host:'127.0.0.1',port:4287,strictPort:false}})
 const url=server.resolvedUrls.local[0]
@@ -111,6 +112,7 @@ try{
     })
   })
   await savePoster(small,'phone')
+  assert.ok(await small.isHidden('#liveToggle'))
   await small.tap('#sendImage')
   assert.equal(await small.evaluate(()=>window.shared),'Alpine-Rush-0.png')
   assert.ok(await small.isVisible('#saveImage'))
@@ -291,10 +293,28 @@ try{
   await local.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>false}))
   await savePoster(local,'english')
   assert.ok(await local.isHidden('#sendImage'))
+  await local.click('#liveToggle')
+  await local.waitForFunction(()=>document.querySelector('#livePreview').currentTime>0)
+  assert.equal(await local.innerText('#liveToggle'),'Still photo')
+  assert.ok(await local.isHidden('#saveImage'))
+  const [live]=await Promise.all([local.waitForEvent('download'),local.click('#saveLive')])
+  const file=directory+'/Live-Photo.zip'
+  await live.saveAs(file)
+  const pair=unzipSync(await readFile(file))
+  const [jpg,mov]=Object.keys(pair).sort()
+  assert.equal(jpg.replace(/\.JPG$/,'.MOV'),mov)
+  const uuid=Buffer.from(pair[jpg]).toString('latin1').match(/[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}/)?.[0]
+  assert.ok(uuid)
+  const movie=Buffer.from(pair[mov])
+  for(const key of ['com.apple.quicktime.still-image-time','com.apple.quicktime.content.identifier',uuid])assert.ok(movie.includes(key))
+  await local.click('#liveToggle')
+  assert.ok(await local.isVisible('#saveImage'))
   await local.click('#closeShare')
+  await local.evaluate(()=>Object.defineProperty(window,'VideoEncoder',{value:undefined}))
   await local.selectOption('#language','zh-CN')
   await shot(local,'result')
   await savePoster(local,'chinese')
+  assert.ok(await local.isHidden('#liveToggle'))
   await local.click('#closeShare')
   await local.click('#action')
   await phase(local,'running')

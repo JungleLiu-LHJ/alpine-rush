@@ -131,6 +131,7 @@ function handle(e:Feedback){
     label('call',t(e.call).toUpperCase())
     show('call',!!e.call)
     view.strike(e.impact)
+    share.highlight.hit(e.impact)
     slowMotion=.31+.08*e.impact.force
     const pop=el('pop')
     pop.querySelector('b')!.textContent='+'+e.points
@@ -416,7 +417,7 @@ function frame(now:number){
   hud()
   sound.update(run)
   view.render(run,dt)
-  if(run.phase==='running'||run.phase==='over')share.capture(run,view.renderer.domElement)
+  if(run.phase==='running'||run.phase==='falling'||run.phase==='over')share.capture(run,view.renderer.domElement,interval)
   requestAnimationFrame(frame)
 }
 async function init(){

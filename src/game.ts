@@ -25,6 +25,7 @@ export const rampY = (t: number) => RAMP_HEIGHT * (.35 * t + .65 * t * t)
 export type Ramp = { x: number; s: number }
 export type Behavior = 'cruise' | 'brake' | 'cut' | 'landing'
 export type Impact = {
+  flight?: {distance:number; landed:boolean}
   launch?: number; slam?: number
   technique?: Technique
   style?: Style
