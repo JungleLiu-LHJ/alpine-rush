@@ -118,8 +118,16 @@ export async function encodeLivePhoto(count:number,cover:number,draw:(n:number)=
     const jpg=pairedJPEG(new Uint8Array(await still.arrayBuffer()),id,config.width,config.height)
     const mov=pairedMovie(frames,avcc,id,cover,config.width,config.height)
     const name='Alpine-Rush-'+id.slice(0,8)
-    const zip=zipSync({[name+'.JPG']:jpg,[name+'.MOV']:mov},{level:0})
-    return {movie:new Blob([mov],{type:'video/mp4'}),archive:new Blob([zip.slice()],{type:'application/zip'}),name}
+    // Chromium previews AVC in this container when served as video/mp4.
+    const movie=new Blob([mov],{type:'video/mp4'})
+    return {
+      name,movie,
+      files:()=>[new File([jpg],name+'.JPG',{type:'image/jpeg'}),new File([movie],name+'.MOV',{type:'video/quicktime'})],
+      archive:()=>{
+        const zip=zipSync({[name+'.JPG']:jpg,[name+'.MOV']:mov},{level:0})
+        return new Blob([zip.slice()],{type:'application/zip'})
+      },
+    }
   }finally{
     if(codec.state!=='closed')codec.close()
   }

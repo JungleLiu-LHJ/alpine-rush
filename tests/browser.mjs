@@ -295,7 +295,7 @@ try{
   assert.equal(await local.locator('#breakdown dd').evaluateAll(nodes=>nodes.reduce((sum,n)=>sum+Number(n.textContent),0)),Number(await local.textContent('#hits')))
   assert.ok(await local.locator('#playLink img').evaluate(img=>img.complete && img.naturalWidth>0))
   await shot(local,'result-en')
-  await local.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>false}))
+  await local.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}))
   await savePoster(local,'english')
   assert.ok(await local.isHidden('#sendImage'))
   await local.click('#liveToggle')
@@ -315,6 +315,47 @@ try{
   await local.click('#liveToggle')
   assert.ok(await local.isVisible('#saveImage'))
   await local.click('#closeShare')
+  // Model the iOS file share sheet. No files leave the test page.
+  await local.evaluate(()=>{
+    Object.defineProperties(navigator,{
+      userAgent:{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'},
+      canShare:{value:({files})=>files.length===1 || !window.rejectPair},
+      share:{value:async({files})=>{
+        window.activeTap=navigator.userActivation.isActive
+        window.pair=files
+        if(window.shareError)throw new DOMException('Share failed',window.shareError)
+      }},
+    })
+  })
+  await local.setViewportSize({width:375,height:812})
+  await local.click('#shareRun')
+  await local.click('#liveToggle')
+  await local.click('#sendLive')
+  assert.equal(await local.innerText('#sendLive'),'Save to Photos')
+  assert.match(await local.innerText('#shareHint'),/Save 2 Items/)
+  assert.ok(await local.isHidden('#saveLive'))
+  assert.ok(await local.evaluate(()=>window.activeTap))
+  const resources=await local.evaluate(async()=>Promise.all(window.pair.map(async f=>({
+    name:f.name,type:f.type,id:(await f.text()).match(/[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}/)?.[0],
+  }))))
+  assert.deepEqual(resources.map(f=>f.type),['image/jpeg','video/quicktime'])
+  assert.ok(resources[0].id && resources[0].id===resources[1].id)
+  assert.equal(resources[0].name.replace(/\.JPG$/,'.MOV'),resources[1].name)
+  await local.evaluate(()=>window.shareError='AbortError')
+  await local.click('#sendLive')
+  assert.ok(await local.isVisible('#sendLive'))
+  await local.evaluate(()=>window.shareError='NotAllowedError')
+  await local.click('#sendLive')
+  await local.locator('#saveImage').waitFor({state:'visible'})
+  assert.ok(await local.isHidden('#sendLive'))
+  await local.click('#closeShare')
+  await local.evaluate(()=>window.rejectPair=true)
+  await local.click('#shareRun')
+  await local.click('#liveToggle')
+  await local.locator('#liveToggle').waitFor({state:'hidden'})
+  assert.ok(await local.isVisible('#saveImage') && await local.isHidden('#saveLive'))
+  await local.click('#closeShare')
+  console.log('Simulated iPhone: paired files, active tap, cancellation and still fallback OK')
   await local.evaluate(()=>Object.defineProperty(window,'VideoEncoder',{value:undefined}))
   await local.selectOption('#language','zh-CN')
   await shot(local,'result')

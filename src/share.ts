@@ -92,6 +92,7 @@ export class RunShare {
   private photo?:HTMLCanvasElement
   private readonly video=document.querySelector<HTMLVideoElement>('#livePreview')!
   private readonly toggle=document.querySelector<HTMLButtonElement>('#liveToggle')!
+  private readonly sendLive=document.querySelector<HTMLButtonElement>('#sendLive')!
   private readonly archive=document.querySelector<HTMLAnchorElement>('#saveLive')!
   private readonly copy=document.getElementById('copyLink')!
   private task?:AbortController
@@ -116,6 +117,7 @@ export class RunShare {
       this.generation++
       this.task?.abort()
       this.toggle.onclick=null
+      this.sendLive.onclick=null
       this.video.pause()
       URL.revokeObjectURL(this.video.src)
       URL.revokeObjectURL(this.archive.href)
@@ -146,13 +148,18 @@ export class RunShare {
     this.toggle.querySelector('span')!.textContent=t(live?'返回图片':'实况照片')
     this.preview.hidden=this.save.hidden=this.copy.hidden=live
     this.send.hidden=live || !this.send.onclick
-    this.video.hidden=this.archive.hidden=!live
+    this.video.hidden=!live
+    this.sendLive.hidden=!live || !this.sendLive.onclick
+    this.archive.hidden=!live || !!this.sendLive.onclick
     if(!live)this.video.pause()
-    this.hint.textContent=live?t('解压后将 JPG 和 MOV 一起导入 Mac「照片」，再同步到 iPhone。'):
+    this.hint.textContent=!this.sendLive.hidden?t('在分享菜单中选「存储 2 个项目」，再到「照片」查看是否有 LIVE 标记。'):
+      live?t('解压后将 JPG 和 MOV 一起导入 Mac「照片」，再同步到 iPhone。'):
       this.send.hidden?t(fallback):t('在分享菜单中选择微信或 Instagram，也可以先保存图片。')
   }
 
   private async enableLive(draw:(photo:HTMLCanvasElement)=>HTMLCanvasElement,generation:number){
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
+    if(ios && (!navigator.share || !navigator.canShare || !window.File))return
     const clip=this.highlight.best
     if(!clip || clip.frames.length<3 || !await canMakeLivePhoto() || generation!==this.generation)return
     this.toggle.hidden=false
@@ -165,9 +172,24 @@ export class RunShare {
           this.hint.textContent=t('正在生成实况照片…')
           const pair=await encodeLivePhoto(clip.frames.length,clip.cover,i=>draw(clip.frames[i].image),task.signal)
           if(task.signal.aborted)return
+          if(ios){
+            const files=pair.files()
+            if(!navigator.canShare({files}))throw new Error('Paired files unsupported')
+            // Keep the native share call on a fresh tap after encoding finishes.
+            this.sendLive.onclick=async()=>{
+              try{await navigator.share({files})}
+              catch(error){
+                if(generation!==this.generation || this.video.hidden || (error instanceof DOMException && error.name==='AbortError'))return
+                this.mode(false)
+                this.toggle.hidden=true
+                this.hint.textContent=t('无法分享实况照片，已切回图片。')
+              }
+            }
+          }else{
+            this.archive.href=URL.createObjectURL(pair.archive())
+            this.archive.download=pair.name+'.zip'
+          }
           this.video.src=URL.createObjectURL(pair.movie)
-          this.archive.href=URL.createObjectURL(pair.archive)
-          this.archive.download=pair.name+'.zip'
         }
         this.mode(true)
         await this.video.play()
@@ -186,7 +208,7 @@ export class RunShare {
     const generation=++this.generation
     this.toggle.disabled=false
     this.copy.hidden=false
-    this.preview.hidden=this.send.hidden=this.save.hidden=this.toggle.hidden=this.video.hidden=this.archive.hidden=true
+    this.sendLive.hidden=this.preview.hidden=this.send.hidden=this.save.hidden=this.toggle.hidden=this.video.hidden=this.archive.hidden=true
     this.hint.textContent=t('正在生成战绩图片…')
     this.dialog.showModal()
     try{

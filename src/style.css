@@ -256,7 +256,7 @@ h2{font-weight:900;font-style:italic;font-size:34px;margin:6px 0 8px}
 #shareHint{font-size:14px;color:#d9e8fc;margin:6px 0 14px;line-height:1.45;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 #shareOptions{display:flex;gap:8px}
 #shareOptions>*{flex:1;display:grid;place-items:center;border:1px solid #ffffff65;border-radius:11px;min-height:46px;font-weight:700;font-size:14px;text-decoration:none;color:white}
-#sendImage,#sendImage[hidden]+#saveImage,#saveLive{background:var(--lime);color:var(--night);border:0}
+#sendImage,#sendImage[hidden]+#saveImage,#sendLive,#saveLive{background:var(--lime);color:var(--night);border:0}
 @media(max-height:520px) and (min-width:510px){
   #shareDialog[open]{width:min(94vw,660px);display:flex;align-items:center;gap:16px;padding:12px}
   #shareDialog>div{flex:1}
